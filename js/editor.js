@@ -146,8 +146,8 @@
       <button type="button" class="btn" data-act="redo" ${Store.canRedo(f) ? '' : 'disabled'} title="Redo (Ctrl+Y)">Redo <kbd class="wide">Ctrl+Y</kbd></button>
       <button type="button" class="btn wide" data-act="shortcuts" title="Keyboard shortcuts (Ctrl+/)">Shortcuts</button>
       <span class="sep wide"></span>
-      <button type="button" class="btn" data-act="preview" title="Preview (F5)">Preview</button>
-      ${php ? '<button type="button" class="btn wide" data-act="xampp" style="border-color:#e8a33d;background:#fff4e5;color:#6b3d00">Run on XAMPP</button>' : ''}
+      <button type="button" class="btn run-btn" data-act="run" title="${php ? 'Run on XAMPP or with test data' : 'Run in a browser tab'} (F5)">&#9654; Run</button>
+      <button type="button" class="btn" data-act="preview" title="Preview inside WebBasic (Shift+F5)">Preview</button>
       <button type="button" class="btn" data-act="save" title="Save (Ctrl+S)">Save</button>
       ${p.repo ? '<button type="button" class="btn primary" data-act="push" title="Save to GitHub (Ctrl+Shift+S)">Save to GitHub</button>' : '<button type="button" class="btn primary" data-act="zip">Download zip</button>'}
       <button type="button" class="btn ghost ed-only-small" data-act="toggle-right" aria-label="Show properties">Props</button>`;
@@ -162,6 +162,7 @@
       if (a === 'undo') Ed.undo();
       else if (a === 'redo') Ed.redo();
       else if (a === 'shortcuts') Ed.showShortcuts();
+      else if (a === 'run') WBRun.start(Ed.form);
       else if (a === 'preview') Ed.preview();
       else if (a === 'xampp') App.xamppHelp();
       else if (a === 'save') Ed.saveLocal();
@@ -799,7 +800,8 @@
     const typing = U.isTyping(e.target);
     if (mod && !e.shiftKey && k.toLowerCase() === 's') { e.preventDefault(); Ed.saveLocal(); return; }
     if (mod && e.shiftKey && k.toLowerCase() === 's') { e.preventDefault(); if (Store.project.repo) App.pushDialog(); else App.exportZip(); return; }
-    if (k === 'F5' || (mod && e.shiftKey && k.toLowerCase() === 'm')) { e.preventDefault(); Ed.preview(k === 'F5' ? null : 'phone'); return; }
+    if (k === 'F5' && !mod) { e.preventDefault(); if (e.shiftKey) Ed.preview(); else WBRun.start(Ed.form); return; }
+    if (mod && e.shiftKey && k.toLowerCase() === 'm') { e.preventDefault(); Ed.preview('phone'); return; }
     if (k === 'F7' && !e.shiftKey) { e.preventDefault(); Ed.codeOpen = true; Ed.codeTab = 'js'; Ed.renderCode(); if (Ed.codeCM) Ed.codeCM.focus(); else { const ta = $('.ed-code textarea', Ed.root); if (ta) ta.focus(); } return; }
     if (k === 'F7' && e.shiftKey) { e.preventDefault(); if (document.activeElement) document.activeElement.blur(); Ed.el.canvas.focus(); return; }
     if (k === 'F4') { e.preventDefault(); Ed.el.right.classList.add('open'); const i = $('.pgrid input, .pgrid select', Ed.el.right); if (i) i.focus(); return; }
@@ -873,7 +875,7 @@
     ['Edit', [['Copy', 'Ctrl+C'], ['Cut', 'Ctrl+X'], ['Paste', 'Ctrl+V'], ['Duplicate', 'Ctrl+D'], ['Undo', 'Ctrl+Z'], ['Redo', 'Ctrl+Y or Ctrl+Shift+Z'], ['Delete', 'Delete'], ['Write code for the control', 'Enter or double-click']]],
     ['Select and move', [['Select all', 'Ctrl+A'], ['Add to selection', 'Shift+Click or Ctrl+Click'], ['Select many', 'Drag on an empty spot'], ['Select the form', 'Esc'], ['Next / previous control', 'Tab / Shift+Tab'], ['Move 1 px', 'Arrow keys'], ['Move 8 px', 'Ctrl+Arrow'], ['Resize', 'Shift+Arrow'], ['Move without snapping', 'Hold Alt while dragging'], ['Bring to front / send to back', 'Ctrl+Shift+] / Ctrl+Shift+['], ['Forward / backward one', 'Ctrl+] / Ctrl+['], ['Find a control', 'Ctrl+F']]],
     ['Panels', [['Minimize or restore the toolbox', 'Ctrl+Alt+1'], ['Minimize or restore properties', 'Ctrl+Alt+2'], ['Minimize or restore the code panel', 'Ctrl+Alt+3'], ['Resize a panel', 'Drag its edge, or focus the edge and use the arrow keys'], ['Back to the normal size', 'Double-click the edge']]],
-    ['View and run', [['Preview', 'F5'], ['Preview at phone size', 'Ctrl+Shift+M'], ['Code (JS)', 'F7'], ['Back to the designer', 'Shift+F7'], ['Properties', 'F4'], ['Grid on or off', 'Ctrl+G'], ['Zoom in / out / 100%', 'Ctrl+Plus / Ctrl+Minus / Ctrl+0']]],
+    ['View and run', [['Run in a browser tab', 'F5'], ['Preview inside WebBasic', 'Shift+F5'], ['Preview at phone size', 'Ctrl+Shift+M'], ['Code (JS)', 'F7'], ['Back to the designer', 'Shift+F7'], ['Properties', 'F4'], ['Grid on or off', 'Ctrl+G'], ['Zoom in / out / 100%', 'Ctrl+Plus / Ctrl+Minus / Ctrl+0']]],
     ['Files', [['Save on this device', 'Ctrl+S'], ['Save to GitHub', 'Ctrl+Shift+S'], ['New form', 'Ctrl+N (installed app) or Alt+N'], ['Switch form', 'Ctrl+O'], ['Show shortcuts', 'Ctrl+/']]]
   ];
   Ed.showShortcuts = function () {
