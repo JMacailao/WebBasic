@@ -1,0 +1,187 @@
+/* WebBasic - app start, routes, and shared actions (push, pull, zip, settings) */
+(function () {
+  'use strict';
+  const $ = U.$;
+  const App = { installPrompt: null };
+  window.App = App;
+  const root = () => document.getElementById('app');
+
+  App.go = function (hash) {
+    if (location.hash === hash) App.route(); else location.hash = hash;
+  };
+
+  App.route = async function () {
+    const h = location.hash || '';
+    const el = root();
+    WBEditor.unmount();
+    window.scrollTo(0, 0);
+    if (h.indexOf('#editor') === 0) {
+      if (!Store.project) { App.go('#signin'); return; }
+      const id = h.split('/')[1];
+      if (!Store.project.forms.length) Store.addForm('Form1', false);
+      document.title = 'WebBasic - Editor';
+      WBEditor.mount(el, id);
+      return;
+    }
+    if (h === '#repo') { document.title = 'WebBasic - Choose repo'; await WBScreens.repo(el); return; }
+    if (h === '#dashboard') {
+      if (!Store.project) { App.go('#signin'); return; }
+      document.title = 'WebBasic - ' + Store.project.name;
+      WBScreens.dashboard(el);
+      return;
+    }
+    document.title = 'WebBasic - Make it simple and easy';
+    await WBScreens.signin(el);
+  };
+
+  App.startOffline = async function () {
+    const name = await U.prompt('Work offline', 'Project name', 'My forms');
+    if (!name) return;
+    const p = Store.defaults(name);
+    await Store.use(p, Store.keyFor(null));
+    Store.addForm('CustomerEntry', true);
+    Store.log('Started project ' + name + ' on this device');
+    await Store.saveNow();
+    App.go('#dashboard');
+  };
+
+  /* ---------- zip ---------- */
+  App.exportZip = async function () {
+    const p = Store.project;
+    if (!p) return;
+    if (typeof JSZip === 'undefined') { U.toast('The zip tool did not load. Reload the page and try again.', 'bad'); return; }
+    const zip = new JSZip();
+    const dir = (p.repo ? p.repo.name : p.name).replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '') || 'webbasic-project';
+    const folder = zip.folder(dir);
+    WBGen.files(p, { includeEnv: true }).forEach((f) => folder.file(f.path, f.content, f.encoding === 'base64' ? { base64: true } : undefined));
+    const blob = await zip.generateAsync({ type: 'blob' });
+    U.download(blob, dir + '.zip');
+    Store.log('Downloaded ' + dir + '.zip');
+    U.toast('Downloaded ' + dir + '.zip', 'ok');
+  };
+
+  /* ---------- push ---------- */
+  App.pushDialog = async function () {
+    const p = Store.project;
+    if (!p.repo) { U.toast('Connect a GitHub repo first.', 'warn'); App.go(GH.signedIn() ? '#repo' : '#signin'); return; }
+    if (!GH.signedIn()) { U.toast('Sign in to GitHub first.', 'warn'); App.go('#signin'); return; }
+    await Store.saveNow();
+    const ch = Sync.changes(p);
+    const n = ch.changed.length + ch.deletes.length;
+    if (!n) { U.toast('Everything is already on GitHub.', 'ok'); return; }
+    const node = U.el(`<div>
+      <p>${n} file${n === 1 ? '' : 's'} will go to <b>${U.esc(p.repo.owner + '/' + p.repo.name)}</b> on branch <b>${U.esc(p.repo.branch || 'main')}</b> as one commit.</p>
+      <div style="max-height:180px;overflow:auto;background:#f7f7f7;border-radius:6px;padding:8px 10px;font:12.5px/1.6 var(--mono);margin-bottom:12px">${ch.changed.map((f) => U.esc(f.path)).join('<br>')}${ch.deletes.map((x) => '<br><span style="color:#a4262c">removed ' + U.esc(x) + '</span>').join('')}</div>
+      <label class="lbl" for="cmMsg">Commit message</label><input id="cmMsg" class="fld" value="Update forms from WebBasic">
+      <p class="hint">.env never goes to GitHub.</p></div>`);
+    const msg = await U.dialog({ title: 'Save to GitHub', node, buttons: [{ label: 'Cancel', value: null }, { label: 'Push to GitHub', primary: true, value: (b) => $('#cmMsg', b).value.trim() || 'Update forms from WebBasic' }] });
+    if (!msg) return;
+    U.toast('Pushing…');
+    try {
+      const res = await Sync.push(msg, null);
+      U.toast(res.nothing ? 'Nothing to push.' : 'Pushed to GitHub.', 'ok');
+      App.refreshCurrent();
+    } catch (e) { U.toast(e.message, 'bad'); }
+  };
+
+  App.pull = async function () {
+    const p = Store.project;
+    if (!p.repo || !GH.signedIn()) { U.toast('Sign in to GitHub first.', 'warn'); return; }
+    const ch = Sync.changes(p);
+    if (ch.changed.length && !(await U.confirm('Pull latest', 'You have ' + ch.changed.length + ' change(s) that are not on GitHub. Pulling replaces them with the GitHub version.', 'Pull anyway', true))) return;
+    try { await Sync.pull(); U.toast('Up to date with GitHub.', 'ok'); App.route(); } catch (e) { U.toast(e.message, 'bad'); }
+  };
+
+  App.enablePages = async function () {
+    const r = Store.project.repo;
+    try {
+      const pg = await GH.enablePages(r.owner, r.name, r.branch || 'main');
+      if (pg && pg.html_url) { r.pagesUrl = pg.html_url; Store.log('GitHub Pages turned on'); await Store.saveNow(); }
+      U.toast('GitHub Pages is on. The site can take a minute to appear.', 'ok');
+      App.route();
+    } catch (e) { U.toast(e.message + (/private/i.test(e.message) ? '' : ' Pages on private repos needs a paid GitHub plan.'), 'bad'); }
+  };
+
+  App.refreshCurrent = function () {
+    if ((location.hash || '').indexOf('#editor') === 0 && WBEditor.active) { WBEditor.renderAll(); return; }
+    App.route();
+  };
+
+  /* ---------- XAMPP help ---------- */
+  App.xamppHelp = function () {
+    const p = Store.project;
+    const dir = (p.repo ? p.repo.name : p.name).replace(/[^A-Za-z0-9._-]+/g, '-');
+    U.dialog({
+      title: 'Run on XAMPP', width: 560,
+      html: `<ol style="padding-left:20px;line-height:1.7">
+        <li>Download the zip and unzip it into <code>C:\\xampp\\htdocs\\</code> (Mac: <code>/Applications/XAMPP/htdocs/</code>).</li>
+        <li>Open the XAMPP Control Panel and start <b>Apache</b> and <b>MySQL</b>.</li>
+        <li>Open <a href="http://localhost/phpmyadmin" target="_blank" rel="noopener">localhost/phpmyadmin</a>, create a database named <b>${U.esc(p.db.mysql.name)}</b>, then run <code>schema.sql</code> in its SQL tab.</li>
+        <li>Check the <code>.env</code> file (user <b>root</b>, empty password is the XAMPP default).</li>
+        <li>Open <a href="http://localhost/${U.esc(dir)}/" target="_blank" rel="noopener">localhost/${U.esc(dir)}/</a>.</li></ol>
+        <p class="hint">Mode: ${WBGen.nativeMode(p) ? 'Native PHP (one .php page per form)' : 'JS + API (forms call api/crud.php)'}. Change it in the Data tab.</p>`,
+      buttons: [{ label: 'Close', value: false }, { label: 'Download zip', primary: true, value: true, onClick: () => { App.exportZip(); } }]
+    });
+  };
+
+  /* ---------- settings ---------- */
+  App.settings = async function () {
+    const p = Store.project;
+    const node = U.el(`<div>
+      <div class="field"><label class="lbl" for="stName">Project name</label><input id="stName" class="fld" value="${U.esc(p.name)}"></div>
+      <div class="field"><label class="lbl" for="stFolder">Folder for forms</label><input id="stFolder" class="fld" value="${U.esc(p.formsFolder)}"><div class="hint">Usually forms/. Leave empty to put forms at the top of the repo.</div></div>
+      <label class="check"><input type="checkbox" id="stPwa"${p.pwa ? ' checked' : ''}><span>Make the exported forms installable as an app (PWA)</span></label>
+      <h3 style="font-size:14px;margin:18px 0 6px">GitHub sign-in</h3>
+      <p class="small">${GH.signedIn() ? 'Signed in' + (GH.user ? ' as <b>' + U.esc(GH.user.login) + '</b>' : '') + '.' : 'Not signed in.'} ${GH.oauthReady() ? '"Continue with GitHub" uses Supabase Auth.' : '"Continue with GitHub" is not set up yet, so sign-in uses a token.'}</p>
+      <div class="row"><button type="button" class="btn sm" data-a="auth">Set up "Continue with GitHub"</button>${p.repo ? '<a class="btn sm" href="#repo">Switch repo</a>' : ''}</div>
+      <h3 style="font-size:14px;margin:18px 0 6px">This device</h3>
+      <button type="button" class="btn sm" data-a="remove" style="color:#a4262c">Remove this project from this device</button>
+      <p class="hint">Files on GitHub are not touched.</p></div>`);
+    node.onclick = async (e) => {
+      const b = e.target.closest('[data-a]');
+      if (!b) return;
+      if (b.dataset.a === 'auth') WBScreens.authSetup();
+      if (b.dataset.a === 'remove') {
+        if (!(await U.confirm('Remove project', 'Remove ' + p.name + ' from this device?' + (p.repo ? ' It stays on GitHub.' : ' It is not on GitHub, so download a zip first if you want to keep it.'), 'Remove', true))) return;
+        await Store.removeProject(Store.key);
+        Store.project = null; U.pref.del('lastProject');
+        document.querySelectorAll('.modal-back').forEach((m) => m.remove());
+        App.go('#signin');
+      }
+    };
+    const res = await U.dialog({ title: 'Settings', node, width: 520, buttons: [{ label: 'Cancel', value: null }, { label: 'Save', primary: true, value: (b) => ({ name: $('#stName', b).value.trim(), folder: $('#stFolder', b).value.trim(), pwa: $('#stPwa', b).checked }) }] });
+    if (!res || !Store.project) return;
+    p.name = res.name || p.name;
+    p.formsFolder = res.folder;
+    p.pwa = res.pwa;
+    await Store.saveNow();
+    App.route();
+  };
+
+  /* ---------- install (PWA) ---------- */
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); App.installPrompt = e; const l = document.getElementById('installLink'); if (l) l.classList.remove('hidden'); });
+  App.install = async function () {
+    if (!App.installPrompt) { U.toast('Use your browser menu: Install app / Add to Home Screen.'); return; }
+    App.installPrompt.prompt();
+    await App.installPrompt.userChoice;
+    App.installPrompt = null;
+  };
+
+  /* ---------- start ---------- */
+  async function boot() {
+    try {
+      if (await GH.oauthFinish()) { try { await GH.me(); } catch (e) { /* ignore */ } }
+    } catch (e) { U.toast(e.message, 'bad'); }
+    if (GH.signedIn() && !GH.user) { GH.me().catch(() => {}); }
+    const last = U.pref.get('lastProject', '');
+    if (last) await Store.open(last);
+    if (!location.hash && Store.project) location.hash = '#dashboard';
+    window.addEventListener('hashchange', App.route);
+    await App.route();
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    }
+  }
+  window.addEventListener('error', (e) => { if (e && e.message && !/ResizeObserver/.test(e.message)) console.error(e.error || e.message); });
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+})();
