@@ -8,11 +8,23 @@
   window.WBPanels = Panels;
 
   /* =============== LEFT =============== */
+  const wide = () => window.innerWidth >= 900;
+
   Ed.renderLeft = function () {
     const L = Ed.el.left;
+    if (wide() && Ed.layout && Ed.layout.leftMini) {
+      L.innerHTML = '<button type="button" class="icon-btn panel-btn" data-min="left" aria-label="Restore the toolbox" title="Restore the toolbox (Ctrl+Alt+1)">&#187;</button><div class="mini-tools" aria-label="Toolbox">' +
+        Object.keys(C.TYPES).map((t) => '<button type="button" class="tool mini" data-type="' + t + '" aria-label="' + t + '" title="' + t + ': drag onto the form" aria-pressed="' + (Ed.placing === t) + '">' + Ed.icon(t) + '</button>').join('') + '</div>';
+      $$('.tool', L).forEach(Ed.bindTool);
+      $('[data-min]', L).onclick = () => Ed.togglePanel('left', true);
+      return;
+    }
     const tabs = [['tools', 'Tools'], ['files', 'Files'], ['images', 'Images'], ['data', 'Data']];
-    L.innerHTML = '<div class="tabs" role="tablist">' + tabs.map((t) => '<button type="button" role="tab" data-t="' + t[0] + '" aria-selected="' + (Ed.leftTab === t[0]) + '">' + t[1] + '</button>').join('') + '</div><div class="side-body"></div>';
-    $('.tabs', L).onclick = (e) => { const b = e.target.closest('[data-t]'); if (b) { Ed.leftTab = b.dataset.t; Ed.renderLeft(); } };
+    L.innerHTML = '<div class="tabs" role="tablist">' + tabs.map((t) => '<button type="button" role="tab" data-t="' + t[0] + '" aria-selected="' + (Ed.leftTab === t[0]) + '">' + t[1] + '</button>').join('') + '<button type="button" class="icon-btn panel-btn only-wide" data-min="left" aria-label="Minimize the toolbox" title="Minimize the toolbox (Ctrl+Alt+1)">&#171;</button></div><div class="side-body"></div>';
+    $('.tabs', L).onclick = (e) => {
+      if (e.target.closest('[data-min]')) { Ed.togglePanel('left', false); return; }
+      const b = e.target.closest('[data-t]'); if (b) { Ed.leftTab = b.dataset.t; Ed.renderLeft(); }
+    };
     const body = $('.side-body', L);
     if (Ed.leftTab === 'tools') toolsPanel(body);
     else if (Ed.leftTab === 'files') filesPanel(body);
@@ -224,8 +236,14 @@
     const f = Ed.form;
     const sel = Ed.selected();
     const prim = sel[0];
+    if (wide() && Ed.layout && Ed.layout.rightMini) {
+      R.innerHTML = '<button type="button" class="icon-btn panel-btn" data-min="right" aria-label="Restore properties" title="Restore properties (Ctrl+Alt+2)">&#171;</button><button type="button" class="mini-label" data-min="right">Properties: ' + U.esc(prim ? (sel.length > 1 ? sel.length + ' selected' : prim.name) : f.name) + '</button>';
+      R.onclick = (e) => { if (e.target.closest('[data-min]')) Ed.togglePanel('right', true); };
+      return;
+    }
+    R.onclick = null;
     const opts = '<option value="">' + U.esc(f.name) + ' (Form)</option>' + f.controls.slice().sort((a, b) => a.name.localeCompare(b.name)).map((c) => '<option value="' + c.id + '"' + (prim && prim.id === c.id && sel.length === 1 ? ' selected' : '') + '>' + U.esc(c.name) + ' — ' + c.type + '</option>').join('') + (sel.length > 1 ? '<option selected disabled>' + sel.length + ' controls selected</option>' : '');
-    R.innerHTML = `<div class="tabs" role="tablist"><button type="button" role="tab" data-t="props" aria-selected="${Ed.rightTab === 'props'}">Properties</button><button type="button" role="tab" data-t="events" aria-selected="${Ed.rightTab === 'events'}">Events</button><button type="button" class="icon-btn ed-only-small" data-a="close" aria-label="Close" style="margin-left:auto">&#10005;</button></div>
+    R.innerHTML = `<div class="tabs" role="tablist"><button type="button" role="tab" data-t="props" aria-selected="${Ed.rightTab === 'props'}">Properties</button><button type="button" role="tab" data-t="events" aria-selected="${Ed.rightTab === 'events'}">Events</button><button type="button" class="icon-btn ed-only-small" data-a="close" aria-label="Close" style="margin-left:auto">&#10005;</button><button type="button" class="icon-btn panel-btn only-wide" data-a="min" aria-label="Minimize properties" title="Minimize properties (Ctrl+Alt+2)">&#187;</button></div>
       <div class="prop-target"><label class="sr" for="propTarget">Selected object</label><select id="propTarget">${opts}</select></div>
       <div class="side-body" style="padding:0"></div>
       <div class="prop-foot"></div>`;
@@ -233,6 +251,7 @@
       const b = e.target.closest('[data-t]');
       if (b) { Ed.rightTab = b.dataset.t; Ed.renderRight(); }
       if (e.target.closest('[data-a="close"]')) R.classList.remove('open');
+      if (e.target.closest('[data-a="min"]')) Ed.togglePanel('right', false);
     };
     $('#propTarget', R).onchange = (e) => Ed.select(e.target.value ? [e.target.value] : []);
     const body = $('.side-body', R);
@@ -465,7 +484,7 @@
         ${m.scope ? '<select id="codeScope" aria-label="Which file" style="min-height:30px;border:1px solid #d1d1d1;border-radius:4px"><option value="form"' + (Ed.codeScope === 'form' ? ' selected' : '') + '>This form</option><option value="all"' + (Ed.codeScope === 'all' ? ' selected' : '') + '>All forms</option></select>' : ''}
         <span class="where">${U.esc(m.where || '')}</span>
         <button type="button" class="btn sm" data-a="copy">Copy</button>
-        <button type="button" class="icon-btn" data-a="toggle" aria-label="${Ed.codeOpen ? 'Hide code' : 'Show code'}">${Ed.codeOpen ? '&#9662;' : '&#9652;'}</button>
+        <button type="button" class="icon-btn" data-a="toggle" aria-label="${Ed.codeOpen ? 'Minimize the code panel' : 'Restore the code panel'}" title="${Ed.codeOpen ? 'Minimize' : 'Restore'} (Ctrl+Alt+3)">${Ed.codeOpen ? '&#9662;' : '&#9652;'}</button>
       </div>
       ${m.mode && WBGen.isPhpDb(Store.project) ? '<div class="code-opts"><span>Export mode:</span><label class="check" style="margin:0"><input type="radio" name="xm" value="js"' + (Store.project.exportMode !== 'php' ? ' checked' : '') + '><span>JS + API</span></label><label class="check" style="margin:0"><input type="radio" name="xm" value="php"' + (Store.project.exportMode === 'php' ? ' checked' : '') + '><span>Native PHP</span></label>' + (m.note ? '<span class="muted small">' + U.esc(m.note) + '</span>' : '') + '</div>' : ''}
       <div class="code-body">
@@ -486,12 +505,13 @@
       });
     }
     Ed.updateGenerated();
+    if (Ed.applyLayout) Ed.applyLayout();
     box.onclick = (e) => {
       const t = e.target.closest('[data-c]');
       if (t) { Ed.codeTab = t.dataset.c; Ed.codeOpen = true; Ed.renderCode(); return; }
       const a = e.target.closest('[data-a]');
       if (!a) return;
-      if (a.dataset.a === 'toggle') { Ed.codeOpen = !Ed.codeOpen; U.pref.set('codeOpen', Ed.codeOpen); Ed.renderCode(); Ed.renderBar(); }
+      if (a.dataset.a === 'toggle') Ed.togglePanel('code');
       if (a.dataset.a === 'copy') U.copyText(ta && document.activeElement === ta ? ta.value : $('.gen', box).textContent);
     };
     const sc = $('#codeScope', box);
