@@ -18,13 +18,18 @@
     PictureBox:     { group: 'Common', prefix: 'pic', w: 120, h: 100, props: { image: '', sizeMode: 'zoom', alt: '' }, events: ['Click'] },
     ProgressBar:    { group: 'Common', prefix: 'prg', w: 160, h: 20, props: { value: 40, max: 100 }, events: [] },
     HtmlBox:        { group: 'Common', prefix: 'html', w: 200, h: 80, props: { html: '<b>Your HTML</b>' }, events: [] },
+    RichTextBox:    { group: 'Common', prefix: 'rtb', w: 260, h: 120, props: { html: '', toolbar: true, readOnly: false }, events: ['TextChanged'] },
+    MenuStrip:      { group: 'Menus & toolbars', prefix: 'mnu', w: 300, h: 26, props: { items: ['File: New, Open, -, Exit', 'Help: About'], dock: 'Top' }, events: ['ItemClicked'] },
+    StatusStrip:    { group: 'Menus & toolbars', prefix: 'sts', w: 300, h: 24, props: { items: ['Ready'], dock: 'Bottom' }, events: ['Click'] },
     GroupBox:       { group: 'Containers', prefix: 'grp', w: 240, h: 120, container: true, props: { text: 'GroupBox' }, events: [] },
     Panel:          { group: 'Containers', prefix: 'pnl', w: 240, h: 120, container: true, props: { borderStyle: 'fixedSingle' }, events: ['Click'] },
+    TabControl:     { group: 'Containers', prefix: 'tab', w: 320, h: 200, container: true, tabs: true, props: { tabs: ['Page 1', 'Page 2'], selectedIndex: 0 }, events: ['SelectedIndexChanged'] },
     DataGridView:   { group: 'Data', prefix: 'dgv', w: 360, h: 150, props: { columns: ['id', 'name', 'email'], autoLoad: true }, events: ['CellClick', 'RowEnter'] },
+    Chart:          { group: 'Data', prefix: 'cht', w: 320, h: 200, props: { chartType: 'bar', title: '', labels: ['Jan', 'Feb', 'Mar', 'Apr'], values: ['12', '19', '7', '15'], labelField: '', valueField: '', autoLoad: false }, events: ['Click'] },
     Timer:          { group: 'Components', prefix: 'tmr', w: 0, h: 0, nonVisual: true, props: { interval: 1000, enabledAtStart: false }, events: ['Tick'] }
   };
 
-  const COMMON_PROPS = { font: '', fontSize: 9, bold: false, italic: false, foreColor: '', backColor: '', enabled: true, visible: true, opacity: 100, radius: 0, tabIndex: 0, tooltip: '', cssClass: '', dataField: '' };
+  const COMMON_PROPS = { font: '', fontSize: 9, bold: false, italic: false, foreColor: '', backColor: '', enabled: true, visible: true, opacity: 100, radius: 0, tabIndex: 0, tooltip: '', cssClass: '', dataField: '', dock: 'None', anchor: 'Top, Left' };
 
   /* Property grid rows */
   const P = (key, label, group, type, extra) => Object.assign({ key, label, group, type }, extra || {});
@@ -40,6 +45,8 @@
       P('radius', 'BorderRadius (px)', 'Appearance', 'number', { min: 0, max: 999 }),
       P('opacity', 'Opacity (%)', 'Appearance', 'range', { min: 0, max: 100, step: 5 }),
       P('cssClass', 'CssClass', 'Appearance', 'text'),
+      P('dock', 'Dock', 'Layout', 'select', { options: ['None', 'Top', 'Bottom', 'Left', 'Right', 'Fill'] }),
+      P('anchor', 'Anchor', 'Layout', 'anchor'),
       P('enabled', 'Enabled', 'Behavior', 'bool'),
       P('visible', 'Visible', 'Behavior', 'bool'),
       P('tabIndex', 'TabIndex', 'Behavior', 'number', { min: 0, max: 999 }),
@@ -59,6 +66,11 @@
     PictureBox: [P('image', 'Image', 'Appearance', 'image'), P('sizeMode', 'SizeMode', 'Appearance', 'select', { options: ['normal', 'stretch', 'zoom', 'center', 'cover'] }), P('alt', 'AltText', 'Appearance', 'text')],
     ProgressBar: [P('value', 'Value', 'Data', 'number'), P('max', 'Maximum', 'Data', 'number')],
     HtmlBox: [P('html', 'HTML', 'Appearance', 'textarea')],
+    RichTextBox: [P('html', 'Text (HTML)', 'Appearance', 'textarea'), P('toolbar', 'Show toolbar', 'Appearance', 'bool'), P('readOnly', 'ReadOnly', 'Behavior', 'bool')],
+    MenuStrip: [P('items', 'Menus (one per line: Menu: Item, Item)', 'Data', 'list', { hint: 'Item => FormName opens that form' })],
+    StatusStrip: [P('items', 'Panels (one per line)', 'Data', 'list')],
+    TabControl: [P('tabs', 'Tab pages (one per line)', 'Data', 'list'), P('selectedIndex', 'SelectedIndex', 'Behavior', 'number', { min: 0, max: 50 })],
+    Chart: [P('chartType', 'ChartType', 'Appearance', 'select', { options: ['bar', 'line', 'pie', 'doughnut'] }), P('title', 'Title', 'Appearance', 'text'), P('labels', 'Labels (one per line)', 'Data', 'list'), P('values', 'Values (one per line)', 'Data', 'list'), P('labelField', 'LabelField (from DataField table)', 'Data', 'text'), P('valueField', 'ValueField', 'Data', 'text'), P('autoLoad', 'Load data at start', 'Data', 'bool')],
     Panel: [P('borderStyle', 'BorderStyle', 'Appearance', 'select', { options: ['none', 'fixedSingle'] })],
     DataGridView: [P('columns', 'Columns (one per line)', 'Data', 'list'), P('autoLoad', 'Load data at start', 'Data', 'bool')],
     Timer: [P('interval', 'Interval (ms)', 'Behavior', 'number', { min: 10, max: 3600000 }), P('enabledAtStart', 'Start automatically', 'Behavior', 'bool')]
@@ -67,8 +79,9 @@
   const HIDE = {
     TextBox: [], PictureBox: ['text', 'font', 'fontSize', 'bold', 'italic', 'foreColor'], ProgressBar: ['text', 'font', 'fontSize', 'bold', 'italic', 'foreColor'],
     HtmlBox: ['text'], Panel: ['text', 'dataField'], GroupBox: ['dataField'], DataGridView: ['text'],
+    RichTextBox: ['text'], MenuStrip: ['text', 'dataField'], StatusStrip: ['text', 'dataField'], TabControl: ['text', 'dataField'], Chart: ['text'],
     ComboBox: ['text'], ListBox: ['text'], DateTimePicker: ['text'], NumericUpDown: ['text'],
-    Timer: ['text', 'font', 'fontSize', 'bold', 'italic', 'foreColor', 'backColor', 'radius', 'opacity', 'cssClass', 'enabled', 'visible', 'tabIndex', 'tooltip', 'dataField']
+    Timer: ['dock', 'anchor', 'text', 'font', 'fontSize', 'bold', 'italic', 'foreColor', 'backColor', 'radius', 'opacity', 'cssClass', 'enabled', 'visible', 'tabIndex', 'tooltip', 'dataField']
   };
 
   const FORM_PROPS = [
@@ -81,7 +94,10 @@
     P('fontSize', 'Font size (pt)', 'Appearance', 'number', { min: 6, max: 24 }),
     P('opacity', 'Opacity (%)', 'Appearance', 'range', { min: 20, max: 100, step: 5 }),
     P('width', 'Width', 'Layout', 'number', { min: 120, max: 3000 }),
-    P('height', 'Height', 'Layout', 'number', { min: 80, max: 4000 })
+    P('height', 'Height', 'Layout', 'number', { min: 80, max: 4000 }),
+    P('fillWindow', 'Fill the browser window', 'Layout', 'bool'),
+    P('requireSignIn', 'Requires sign-in', 'Security', 'bool'),
+    P('roles', 'Allowed roles (empty = any)', 'Security', 'text', { hint: 'admin, staff' })
   ];
   const FORM_EVENTS = ['Load'];
 
@@ -90,7 +106,7 @@
     Click: 'click', DoubleClick: 'dblclick', MouseEnter: 'mouseenter', MouseLeave: 'mouseleave',
     TextChanged: 'input', KeyDown: 'keydown', Enter: 'focus', Leave: 'blur',
     CheckedChanged: 'change', SelectedIndexChanged: 'change', ValueChanged: 'change',
-    CellClick: 'cellclick', RowEnter: 'rowenter', Tick: 'tick'
+    CellClick: 'cellclick', RowEnter: 'rowenter', Tick: 'tick', ItemClicked: 'itemclicked'
   };
 
   function propsFor(type) {
@@ -162,10 +178,28 @@
         return '<progress' + base + ' ' + cls('wb-prog') + ' value="' + esc(p.value) + '" max="' + esc(p.max || 100) + '"></progress>';
       case 'HtmlBox':
         return '<div' + base + ' ' + cls('wb-html') + '>' + (p.html || '') + '</div>';
+      case 'RichTextBox':
+        return '<div' + base + ' ' + cls('wb-rtb') + '>' + (p.toolbar ? '<div class="wb-rtb-bar" role="toolbar"><button type="button" data-cmd="bold" title="Bold"><b>B</b></button><button type="button" data-cmd="italic" title="Italic"><i>I</i></button><button type="button" data-cmd="underline" title="Underline"><u>U</u></button><button type="button" data-cmd="insertUnorderedList" title="Bullets">&#8226;</button></div>' : '') +
+          '<div class="wb-rtb-body"' + (opts.designer || p.readOnly ? '' : ' contenteditable="true"') + ' role="textbox" aria-multiline="true">' + (p.html || '') + '</div></div>';
+      case 'MenuStrip': {
+        const menus = parseMenus(p.items);
+        return '<nav' + base + ' ' + cls('wb-menu') + ' data-items="' + esc(JSON.stringify(menus)) + '">' + menus.map((m) => '<button type="button" class="wb-menu-top"' + (opts.designer ? ' tabindex="-1"' : '') + '>' + esc(m.text) + '</button>').join('') + '</nav>';
+      }
+      case 'StatusStrip':
+        return '<div' + base + ' ' + cls('wb-status') + ' role="status">' + items.map((t) => '<span>' + esc(t) + '</span>').join('') + '</div>';
       case 'GroupBox':
-        return '<fieldset' + base + ' ' + cls('wb-grp') + '><legend>' + esc(p.text) + '</legend></fieldset>';
+        return '<div' + base + ' ' + cls('wb-grp') + ' role="group" aria-label="' + esc(p.text) + '"><span class="wb-grp-title">' + esc(p.text) + '</span>' + (opts.inner || '') + '</div>';
       case 'Panel':
-        return '<div' + base + ' ' + cls('wb-pnl' + (p.borderStyle === 'none' ? ' no-border' : '')) + '></div>';
+        return '<div' + base + ' ' + cls('wb-pnl' + (p.borderStyle === 'none' ? ' no-border' : '')) + '>' + (opts.inner || '') + '</div>';
+      case 'TabControl': {
+        const tabs = Array.isArray(p.tabs) && p.tabs.length ? p.tabs : ['Page 1'];
+        const act = opts.activePage != null ? opts.activePage : Math.min(+p.selectedIndex || 0, tabs.length - 1);
+        return '<div' + base + ' ' + cls('wb-tabs') + '><div class="wb-tabhead" role="tablist">' +
+          tabs.map((t, i) => '<button type="button" role="tab" data-page="' + i + '" aria-selected="' + (i === act) + '"' + (opts.designer ? ' tabindex="-1"' : '') + '>' + esc(t) + '</button>').join('') + '</div>' +
+          tabs.map((t, i) => '<div class="wb-tabpage" role="tabpanel" data-page="' + i + '"' + (i === act ? '' : ' hidden') + '>' + ((opts.pages && opts.pages[i]) || '') + '</div>').join('') + '</div>';
+      }
+      case 'Chart':
+        return '<div' + base + ' ' + cls('wb-chart') + ' data-type="' + esc(p.chartType || 'bar') + '" data-title="' + esc(p.title || '') + '" data-labels="' + esc(JSON.stringify(p.labels || [])) + '" data-values="' + esc(JSON.stringify(p.values || [])) + '"' + (p.labelField ? ' data-label-field="' + esc(p.labelField) + '"' : '') + (p.valueField ? ' data-value-field="' + esc(p.valueField) + '"' : '') + ' role="img" aria-label="' + esc(p.title || 'Chart') + '">' + chartSvg(c.w, c.h, p.chartType, p.labels, p.values, p.title) + '</div>';
       case 'DataGridView': {
         const cols = Array.isArray(p.columns) && p.columns.length ? p.columns : ['Column1'];
         const head = '<thead><tr>' + cols.map((cn) => '<th>' + esc(cn) + '</th>').join('') + '</tr></thead>';
@@ -179,11 +213,65 @@
     }
   }
 
+  /* "File: New, Open, -, Exit" -> { text: 'File', items: [{ text: 'New' }, ...] }; "Orders => OrdersForm" opens a form */
+  function parseMenus(lines) {
+    return (Array.isArray(lines) ? lines : []).map((line) => {
+      const i = String(line).indexOf(':');
+      const top = (i < 0 ? line : line.slice(0, i)).trim();
+      const rest = i < 0 ? '' : line.slice(i + 1);
+      return {
+        text: top,
+        items: rest.split(',').map((s) => s.trim()).filter(Boolean).map((s) => {
+          const m = s.split('=>');
+          return { text: m[0].trim(), form: m[1] ? m[1].trim() : '' };
+        })
+      };
+    }).filter((m) => m.text);
+  }
+
+  /* A small SVG chart. Self-contained so it can also be copied into exported projects. */
+  function chartSvg(w, h, type, labels, values, title) {
+    var E = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+    var C = ['#0067c0', '#e8a33d', '#0f7b0f', '#c42b1c', '#5b3fa8', '#038387', '#ca5010', '#8764b8'];
+    labels = labels || []; values = (values || []).map(function (v) { return Number(v) || 0; });
+    var n = Math.max(labels.length, values.length);
+    var top = title ? 26 : 10, left = 36, bottom = 24, right = 10;
+    var s = '<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none" style="display:block">';
+    s += '<rect width="' + w + '" height="' + h + '" fill="#fff"/>';
+    if (title) s += '<text x="' + (w / 2) + '" y="17" text-anchor="middle" font-size="12" font-weight="600" fill="#1b1b1b">' + E(title) + '</text>';
+    if (!n) return s + '<text x="' + (w / 2) + '" y="' + (h / 2) + '" text-anchor="middle" font-size="11" fill="#777">No data</text></svg>';
+    if (type === 'pie' || type === 'doughnut') {
+      var tot = values.reduce(function (a, b) { return a + Math.max(0, b); }, 0) || 1, cx = w / 2 - 40, cy = (h + top) / 2, r = Math.max(10, Math.min(w - 120, h - top - 10) / 2), a0 = -Math.PI / 2;
+      values.forEach(function (v, i) {
+        var a1 = a0 + Math.max(0, v) / tot * Math.PI * 2, big = a1 - a0 > Math.PI ? 1 : 0;
+        if (v > 0) s += '<path d="M' + cx + ' ' + cy + ' L' + (cx + r * Math.cos(a0)) + ' ' + (cy + r * Math.sin(a0)) + ' A' + r + ' ' + r + ' 0 ' + big + ' 1 ' + (cx + r * Math.cos(a1)) + ' ' + (cy + r * Math.sin(a1)) + ' Z" fill="' + C[i % C.length] + '" stroke="#fff"/>';
+        a0 = a1;
+      });
+      if (type === 'doughnut') s += '<circle cx="' + cx + '" cy="' + cy + '" r="' + (r * 0.55) + '" fill="#fff"/>';
+      labels.forEach(function (l, i) { s += '<rect x="' + (cx + r + 16) + '" y="' + (top + 4 + i * 16) + '" width="10" height="10" fill="' + C[i % C.length] + '"/><text x="' + (cx + r + 30) + '" y="' + (top + 13 + i * 16) + '" font-size="11" fill="#1b1b1b">' + E(l) + '</text>'; });
+      return s + '</svg>';
+    }
+    var max = Math.max.apply(null, values.concat([0])) || 1, ph = h - top - bottom, pw = w - left - right, step = pw / n;
+    for (var g = 0; g <= 4; g++) {
+      var gy = top + ph - ph * g / 4;
+      s += '<line x1="' + left + '" x2="' + (w - right) + '" y1="' + gy + '" y2="' + gy + '" stroke="#e5e5e5"/><text x="' + (left - 4) + '" y="' + (gy + 4) + '" text-anchor="end" font-size="10" fill="#5f5f5f">' + Math.round(max * g / 4 * 10) / 10 + '</text>';
+    }
+    if (type === 'line') {
+      var pts = values.map(function (v, i) { return (left + step * i + step / 2) + ',' + (top + ph - ph * Math.max(0, v) / max); });
+      s += '<polyline points="' + pts.join(' ') + '" fill="none" stroke="' + C[0] + '" stroke-width="2"/>';
+      pts.forEach(function (p) { var xy = p.split(','); s += '<circle cx="' + xy[0] + '" cy="' + xy[1] + '" r="3" fill="' + C[0] + '"/>'; });
+    } else {
+      values.forEach(function (v, i) { var bh = ph * Math.max(0, v) / max; s += '<rect x="' + (left + step * i + step * 0.18) + '" y="' + (top + ph - bh) + '" width="' + (step * 0.64) + '" height="' + bh + '" fill="' + C[0] + '" rx="2"/>'; });
+    }
+    labels.forEach(function (l, i) { s += '<text x="' + (left + step * i + step / 2) + '" y="' + (h - 8) + '" text-anchor="middle" font-size="10" fill="#3b3b3b">' + E(l) + '</text>'; });
+    return s + '</svg>';
+  }
+
   function phpStr(s) { return "'" + String(s == null ? '' : s).replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "'"; }
 
   const NAME_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
   const RESERVED = ['Form', 'WB', 'data', 'api', 'MessageBox', 'window', 'document', 'form', 'this', 'class', 'function', 'var', 'let', 'const', 'return', 'new', 'delete', 'default', 'switch', 'case', 'if', 'else', 'for', 'while', 'do', 'in', 'of', 'try', 'catch', 'finally', 'throw', 'typeof', 'instanceof', 'void', 'yield', 'await', 'async', 'import', 'export', 'super', 'null', 'true', 'false', 'undefined', 'NaN', 'Infinity', 'eval', 'arguments'];
   function validName(n) { return NAME_RE.test(n) && RESERVED.indexOf(n) < 0; }
 
-  window.WBControls = { TYPES, COMMON_PROPS, PROPS, FORM_PROPS, FORM_EVENTS, DOM_EVENT, propsFor, create, html, validName, phpStr };
+  window.WBControls = { parseMenus, chartSvg, TYPES, COMMON_PROPS, PROPS, FORM_PROPS, FORM_EVENTS, DOM_EVENT, propsFor, create, html, validName, phpStr };
 })();

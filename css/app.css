@@ -205,6 +205,18 @@ body.resizing-v,body.resizing-v *{cursor:row-resize!important;user-select:none}
 .mini-label:hover{color:var(--accent)}
 .ed-code{min-height:38px}
 
+/* snaplines, anchor editor, code editor */
+.snapline{position:absolute;pointer-events:none;z-index:5003;background:#0067c0}
+.snapline.v{width:1px}.snapline.h{height:1px}
+.anchor-ed{display:flex;gap:6px;flex-wrap:wrap}
+.anchor-ed label{display:flex;align-items:center;gap:2px;font-size:12px;cursor:pointer}
+.code-body .pane .CodeMirror{flex:1;height:auto;min-height:0;font:13px/1.55 var(--mono)}
+.code-body .pane:last-child .CodeMirror{background:#f7f7f7;border-left:1px solid #eee}
+.code-body .pane:last-child .CodeMirror-gutters{background:#f0f0f0}
+.CodeMirror-hints{font:13px/1.5 var(--mono);z-index:9600}
+.CodeMirror-hint-active{background:#0067c0}
+.ed-stage .wb-tabhead button{pointer-events:none}
+
 /* properties */
 .prop-target{padding:10px 12px 6px}
 .prop-target select{width:100%;min-height:36px;border:1px solid #c8c8c8;border-radius:4px;padding:0 8px;background:#fff}

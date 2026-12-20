@@ -148,6 +148,71 @@ function WBRuntime() {
     remove: function (t, id) { return provider.remove(t, id); }
   };
 
+  /* ---------------- Sign-in ---------------- */
+  var auth = (function () {
+    var user = null, loaded = false;
+    var p = CFG.provider;
+    function done(u) { user = u; loaded = true; if (window.WB_PREVIEW && window.parent !== window) window.parent.postMessage({ wb: 'auth', user: u }, '*'); return u; }
+    function sb() { return data.client; }
+    function phpCall(action, body) {
+      return fetch((CFG.apiBase || '../api') + '/auth.php?action=' + action, { method: body ? 'POST' : 'GET', credentials: 'same-origin', headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined })
+        .then(function (r) { return r.json().catch(function () { return { ok: false, error: 'The server did not answer (is PHP running?)' }; }); })
+        .then(function (j) { if (!j.ok) throw new Error(j.error || 'Sign-in failed'); return j.user || null; });
+    }
+    function fbAuth() { void data.client; return window.firebase.auth(); }
+    function fbRole(u) {
+      return data.client.collection('users').doc(u.uid).get().then(function (d) { return d.exists && d.data().role ? d.data().role : 'user'; }).catch(function () { return 'user'; });
+    }
+    var A = {
+      get user() { return user; },
+      get role() { return user ? user.role : null; },
+      current: function () {
+        if (loaded) return Promise.resolve(user);
+        if (p === 'supabase') return sb().auth.getUser().then(function (r) { var u = r.data && r.data.user; return done(u ? { id: u.id, email: u.email, role: (u.app_metadata && u.app_metadata.role) || (u.user_metadata && u.user_metadata.role) || 'user' } : null); }).catch(function () { return done(null); });
+        if (p === 'firebase') return new Promise(function (res) { var off = fbAuth().onAuthStateChanged(function (u) { off(); if (!u) return res(done(null)); fbRole(u).then(function (r) { res(done({ id: u.uid, email: u.email, role: r })); }); }); });
+        if (p === 'php') return phpCall('me').then(done).catch(function () { return done(null); });
+        if (window.WB_PREVIEW) return Promise.resolve(done(window.WB_PREVIEW_USER || null));
+        try { return Promise.resolve(done(JSON.parse(sessionStorage.getItem('wb-user') || 'null'))); } catch (e) { return Promise.resolve(done(null)); }
+      },
+      signIn: function (email, password) {
+        email = String(email || '').trim();
+        if (!email || !password) return Promise.reject(new Error('Type your email and password.'));
+        if (p === 'supabase') return sb().auth.signInWithPassword({ email: email, password: password }).then(function (r) { if (r.error) throw new Error(r.error.message); loaded = false; return A.current(); });
+        if (p === 'firebase') return fbAuth().signInWithEmailAndPassword(email, password).then(function (c) { return fbRole(c.user).then(function (r) { return done({ id: c.user.uid, email: c.user.email, role: r }); }); });
+        if (p === 'php') return phpCall('login', { email: email, password: password }).then(done);
+        var u = { id: 1, email: email, role: 'admin' };
+        try { sessionStorage.setItem('wb-user', JSON.stringify(u)); } catch (e) { /* storage off */ }
+        return Promise.resolve(done(u));
+      },
+      signUp: function (email, password) {
+        if (p === 'supabase') return sb().auth.signUp({ email: email, password: password }).then(function (r) { if (r.error) throw new Error(r.error.message); loaded = false; return A.current(); });
+        if (p === 'firebase') return fbAuth().createUserWithEmailAndPassword(email, password).then(function (c) { return done({ id: c.user.uid, email: c.user.email, role: 'user' }); });
+        if (p === 'php') return phpCall('register', { email: email, password: password }).then(done);
+        return A.signIn(email, password);
+      },
+      signOut: function () {
+        var after = function () { done(null); try { sessionStorage.removeItem('wb-user'); } catch (e) { /* ignore */ } };
+        if (p === 'supabase') return sb().auth.signOut().then(after);
+        if (p === 'firebase') return fbAuth().signOut().then(after);
+        if (p === 'php') return phpCall('logout').catch(function () {}).then(after);
+        after();
+        return Promise.resolve();
+      },
+      /* For forms that need sign-in: false (and go to the login form) when not allowed */
+      require: function (roles) {
+        return A.current().then(function (u) {
+          var here = (document.querySelector('.wb-form') || {}).id || '';
+          if (!u) { openForm(CFG.loginForm || 'LoginForm', { next: here }); return false; }
+          if (roles && roles.length && roles.indexOf(u.role) < 0) {
+            return msgBox('You do not have access to this form.', 'Not allowed').then(function () { return false; });
+          }
+          return true;
+        });
+      }
+    };
+    return A;
+  })();
+
   var api = {
     get: function (path) { return fetch((CFG.apiBase || '../api') + '/' + path).then(function (r) { return r.json(); }); },
     post: function (path, body) {
@@ -174,6 +239,11 @@ function WBRuntime() {
     if (c.contains('wb-grp')) return 'GroupBox';
     if (c.contains('wb-pnl')) return 'Panel';
     if (c.contains('wb-grid')) return 'DataGridView';
+    if (c.contains('wb-tabs')) return 'TabControl';
+    if (c.contains('wb-menu')) return 'MenuStrip';
+    if (c.contains('wb-status')) return 'StatusStrip';
+    if (c.contains('wb-rtb')) return 'RichTextBox';
+    if (c.contains('wb-chart')) return 'Chart';
     return 'Control';
   }
 
@@ -181,13 +251,19 @@ function WBRuntime() {
     if (!el) return null;
     if (el.__wb) return el.__wb;
     var type = typeOf(el);
-    var inner = el.querySelector('input');
+    var inner = (type === 'CheckBox' || type === 'RadioButton') ? el.querySelector('input') : null;
+    var rtbBody = type === 'RichTextBox' ? el.querySelector('.wb-rtb-body') : null;
+    var chartLabels = [], chartValues = [];
+    try { chartLabels = JSON.parse(el.getAttribute('data-labels') || '[]'); chartValues = JSON.parse(el.getAttribute('data-values') || '[]'); } catch (e) { /* ignore */ }
     var gridRows = [];
     var gridSel = -1;
     var ctl = {
       el: el, type: type, name: el.id,
       get text() {
         if (type === 'TextBox' || type === 'DateTimePicker' || type === 'NumericUpDown') return el.value;
+        if (type === 'RichTextBox') return rtbBody.innerText;
+        if (type === 'StatusStrip') { var sp = el.querySelector('span'); return sp ? sp.textContent : ''; }
+        if (type === 'TabControl') { var t = el.querySelector('.wb-tabhead [aria-selected="true"]'); return t ? t.textContent : ''; }
         if (type === 'ComboBox' || type === 'ListBox') return el.selectedIndex >= 0 ? el.options[el.selectedIndex].text : '';
         if (type === 'CheckBox' || type === 'RadioButton') return el.querySelector('span').textContent;
         if (type === 'GroupBox') return el.querySelector('legend').textContent;
@@ -196,6 +272,8 @@ function WBRuntime() {
       set text(v) {
         v = v == null ? '' : String(v);
         if (type === 'TextBox' || type === 'DateTimePicker' || type === 'NumericUpDown') { el.value = v; return; }
+        if (type === 'RichTextBox') { rtbBody.textContent = v; return; }
+        if (type === 'StatusStrip') { ctl.setPanel(0, v); return; }
         if (type === 'ComboBox' || type === 'ListBox') { for (var i = 0; i < el.options.length; i++) if (el.options[i].text === v) { el.selectedIndex = i; return; } return; }
         if (type === 'CheckBox' || type === 'RadioButton') { el.querySelector('span').textContent = v; return; }
         if (type === 'GroupBox') { el.querySelector('legend').textContent = v; return; }
@@ -224,8 +302,14 @@ function WBRuntime() {
         el.innerHTML = '';
         (arr || []).forEach(function (t) { var o = document.createElement('option'); o.textContent = t; el.appendChild(o); });
       },
-      get selectedIndex() { return el.selectedIndex != null ? el.selectedIndex : gridSel; },
-      set selectedIndex(i) { if (el.options) el.selectedIndex = i; else gridSel = i; },
+      get selectedIndex() {
+        if (type === 'TabControl') return Array.prototype.indexOf.call(el.querySelectorAll('.wb-tabhead button'), el.querySelector('.wb-tabhead [aria-selected="true"]'));
+        return el.selectedIndex != null ? el.selectedIndex : gridSel;
+      },
+      set selectedIndex(i) { if (type === 'TabControl') { selectTab(el, i, true); return; } if (el.options) el.selectedIndex = i; else gridSel = i; },
+      setPanel: function (i, text) { var sp = el.querySelectorAll('span')[i]; if (sp) sp.textContent = text; },
+      setData: function (labels, values) { chartLabels = labels || []; chartValues = values || []; drawChart(); },
+      redraw: function () { drawChart(); },
       get selectedItem() { return ctl.text; },
       get backColor() { return el.style.backgroundColor; },
       set backColor(v) { el.style.backgroundColor = v; },
@@ -245,18 +329,33 @@ function WBRuntime() {
         }
         el.src = url;
       },
-      get html() { return el.innerHTML; },
-      set html(v) { el.innerHTML = v; },
+      get html() { return rtbBody ? rtbBody.innerHTML : el.innerHTML; },
+      set html(v) { if (rtbBody) rtbBody.innerHTML = v; else el.innerHTML = v; },
       focus: function () { (inner || el).focus(); },
       on: function (evt, fn) { el.addEventListener(evt, fn); return ctl; },
       /* DataGridView */
       get rows() { return gridRows.slice(); },
       get selectedRow() { return gridRows[gridSel] || null; },
       get dataSource() { return gridRows.slice(); },
-      set dataSource(arr) { gridRows = Array.isArray(arr) ? arr.slice() : []; gridSel = -1; renderGrid(); },
+      set dataSource(arr) {
+        if (type === 'Chart') {
+          var rows = Array.isArray(arr) ? arr : [];
+          var lf = el.getAttribute('data-label-field'), vf = el.getAttribute('data-value-field');
+          var keys = rows[0] ? Object.keys(rows[0]) : [];
+          lf = lf || keys.filter(function (k) { return k !== 'id'; })[0] || keys[0];
+          vf = vf || keys.filter(function (k) { return k !== lf && k !== 'id' && !isNaN(Number(rows[0][k])); })[0];
+          ctl.setData(rows.map(function (r) { return r[lf]; }), rows.map(function (r) { return Number(r[vf]) || 0; }));
+          return;
+        }
+        gridRows = Array.isArray(arr) ? arr.slice() : []; gridSel = -1; renderGrid();
+      },
       addRow: function (row) { gridRows.push(row); renderGrid(); },
       clearRows: function () { gridRows = []; gridSel = -1; renderGrid(); }
     };
+    function drawChart() {
+      if (type !== 'Chart' || !window.WBChartSvg) return;
+      el.innerHTML = window.WBChartSvg(el.clientWidth || 300, el.clientHeight || 200, el.getAttribute('data-type'), chartLabels, chartValues, el.getAttribute('data-title'));
+    }
     function gridCols() {
       var attr = el.getAttribute('data-columns');
       var cols = attr ? attr.split(',').filter(Boolean) : [];
@@ -317,12 +416,125 @@ function WBRuntime() {
     return t;
   }
 
+  /* ---------- tabs, menus, rich text ---------- */
+  function selectTab(tabs, i, fire) {
+    var btns = tabs.querySelectorAll(':scope > .wb-tabhead > button');
+    var pages = tabs.querySelectorAll(':scope > .wb-tabpage');
+    if (i < 0 || i >= btns.length) return;
+    var before = Array.prototype.findIndex.call(btns, function (b) { return b.getAttribute('aria-selected') === 'true'; });
+    Array.prototype.forEach.call(btns, function (b, k) { b.setAttribute('aria-selected', k === i ? 'true' : 'false'); b.tabIndex = k === i ? 0 : -1; });
+    Array.prototype.forEach.call(pages, function (pg, k) { pg.hidden = k !== i; });
+    if (fire && before !== i) tabs.dispatchEvent(new Event('change'));
+  }
+  function initTabs(root) {
+    Array.prototype.forEach.call(root.querySelectorAll('.wb-tabs'), function (tabs) {
+      tabs.querySelector('.wb-tabhead').addEventListener('click', function (e) {
+        var b = e.target.closest('button');
+        if (!b) return;
+        selectTab(tabs, Array.prototype.indexOf.call(b.parentElement.children, b), true);
+      });
+      tabs.querySelector('.wb-tabhead').addEventListener('keydown', function (e) {
+        if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+        var i = wrap(tabs).selectedIndex + (e.key === 'ArrowRight' ? 1 : -1);
+        var n = tabs.querySelectorAll(':scope > .wb-tabhead > button').length;
+        selectTab(tabs, (i + n) % n, true);
+        tabs.querySelector('.wb-tabhead [aria-selected="true"]').focus();
+      });
+    });
+  }
+  var openMenu = null;
+  function closeMenu() { if (openMenu) { openMenu.drop.remove(); openMenu.btn.setAttribute('aria-expanded', 'false'); openMenu = null; } }
+  document.addEventListener('mousedown', function (e) { if (openMenu && !openMenu.drop.contains(e.target) && e.target !== openMenu.btn) closeMenu(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && openMenu) { var b = openMenu.btn; closeMenu(); b.focus(); } });
+  function initMenus(root) {
+    Array.prototype.forEach.call(root.querySelectorAll('.wb-menu'), function (nav) {
+      var menus = [];
+      try { menus = JSON.parse(nav.getAttribute('data-items') || '[]'); } catch (e) { menus = []; }
+      Array.prototype.forEach.call(nav.querySelectorAll('.wb-menu-top'), function (btn, mi) {
+        btn.setAttribute('aria-haspopup', 'true');
+        btn.setAttribute('aria-expanded', 'false');
+        btn.addEventListener('click', function () {
+          var was = openMenu && openMenu.btn === btn;
+          closeMenu();
+          if (was) return;
+          var drop = document.createElement('div');
+          drop.className = 'wb-menu-drop';
+          drop.setAttribute('role', 'menu');
+          (menus[mi] ? menus[mi].items : []).forEach(function (it) {
+            if (it.text === '-') { drop.appendChild(document.createElement('hr')); return; }
+            var b = document.createElement('button');
+            b.type = 'button'; b.setAttribute('role', 'menuitem'); b.textContent = it.text;
+            b.addEventListener('click', function () {
+              closeMenu();
+              nav.dispatchEvent(new CustomEvent('itemclicked', { detail: { item: menus[mi].text + '/' + it.text, menu: menus[mi].text, text: it.text } }));
+              if (it.form) openForm(it.form);
+            });
+            drop.appendChild(b);
+          });
+          var r = btn.getBoundingClientRect();
+          drop.style.left = (r.left + window.scrollX) + 'px';
+          drop.style.top = (r.bottom + window.scrollY) + 'px';
+          document.body.appendChild(drop);
+          btn.setAttribute('aria-expanded', 'true');
+          openMenu = { btn: btn, drop: drop };
+          var first = drop.querySelector('button');
+          if (first) first.focus();
+          drop.addEventListener('keydown', function (e) {
+            var list = Array.prototype.slice.call(drop.querySelectorAll('button'));
+            var k = list.indexOf(document.activeElement);
+            if (e.key === 'ArrowDown') { e.preventDefault(); list[(k + 1) % list.length].focus(); }
+            if (e.key === 'ArrowUp') { e.preventDefault(); list[(k - 1 + list.length) % list.length].focus(); }
+          });
+        });
+      });
+    });
+  }
+  function initRich(root) {
+    Array.prototype.forEach.call(root.querySelectorAll('.wb-rtb-bar'), function (bar) {
+      bar.addEventListener('mousedown', function (e) { if (e.target.closest('button')) e.preventDefault(); });
+      bar.addEventListener('click', function (e) {
+        var b = e.target.closest('button');
+        if (!b) return;
+        try { document.execCommand(b.getAttribute('data-cmd'), false, null); } catch (err) { /* old browsers */ }
+        bar.nextElementSibling.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+    });
+  }
+  function initCharts(root) {
+    Array.prototype.forEach.call(root.querySelectorAll('.wb-chart'), function (c) {
+      var w = wrap(c);
+      w.redraw();
+      if (window.ResizeObserver) { var ro = new ResizeObserver(function () { w.redraw(); }); ro.observe(c); }
+    });
+  }
+
+  /* ---------- open another form ---------- */
+  function openForm(name, args) {
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) throw new Error('Form names use letters, numbers and _.');
+    try { sessionStorage.setItem('wb-args', JSON.stringify({ name: name, args: args || null })); } catch (e) { /* storage off */ }
+    if (window.WB_PREVIEW && window.parent !== window) { window.parent.postMessage({ wb: 'open', name: name, args: args || null }, '*'); return; }
+    location.href = name + (CFG.ext || '.html');
+  }
+  function argsFor(name) {
+    if (window.WB_PREVIEW) return window.WB_ARGS || null;
+    try {
+      var a = JSON.parse(sessionStorage.getItem('wb-args') || 'null');
+      if (a && a.name === name) return a.args;
+    } catch (e) { /* ignore */ }
+    var q = {};
+    location.search.replace(/^\?/, '').split('&').filter(Boolean).forEach(function (kv) { var p = kv.split('='); q[decodeURIComponent(p[0])] = decodeURIComponent(p[1] || ''); });
+    return Object.keys(q).length ? q : null;
+  }
+
   function makeForm(name) {
     var el = document.getElementById(name);
     if (!el) throw new Error('Form "' + name + '" was not found on this page.');
+    initTabs(el); initMenus(el); initRich(el); initCharts(el);
     var f = {
       el: el, name: name, currentId: null,
       ctl: function (n) { return wrap(document.getElementById(n)); },
+      args: argsFor(name),
+      open: openForm,
       timer: function (n, interval, enabled) { return makeTimer(interval, enabled); },
       get title() { var t = el.querySelector('.wb-titlebar span'); return t ? t.textContent : document.title; },
       set title(v) { var t = el.querySelector('.wb-titlebar span'); if (t) t.textContent = v; document.title = v; },
@@ -379,9 +591,12 @@ function WBRuntime() {
     return f;
   }
 
+  var CONTAINERS = { TabControl: 1, GroupBox: 1, Panel: 1 };
   function wire(ctl, evt, fn, domEvt) {
     if (!ctl || typeof fn !== 'function') return;
     ctl.on(domEvt, function (e) {
+      /* events of controls inside a container are not the container's own events */
+      if (CONTAINERS[ctl.type] && e && e.target && e.target.closest && e.target.closest('[id]') !== ctl.el) return;
       var arg = e && e.detail && typeof e.detail === 'object' ? Object.assign({ originalEvent: e }, e.detail) : e;
       try {
         var r = fn.call(ctl, ctl, arg);
@@ -401,9 +616,10 @@ function WBRuntime() {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run); else setTimeout(run, 0);
   }
 
-  window.WB = { version: '1.0', form: makeForm, wrap: wrap, wire: wire, ready: ready, report: report, MessageBox: MessageBox, data: data, api: api };
+  window.WB = { version: '1.1', form: makeForm, open: openForm, wrap: wrap, wire: wire, ready: ready, report: report, MessageBox: MessageBox, data: data, api: api, auth: auth };
   window.MessageBox = MessageBox;
   window.data = data;
   window.api = api;
+  window.auth = auth;
 }
 if (typeof window !== 'undefined' && !window.WB_NO_AUTORUN) WBRuntime();

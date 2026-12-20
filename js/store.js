@@ -46,11 +46,12 @@
     out.activity = p.activity || [];
     out.images = (p.images || []).filter((i) => i && i.name);
     out.forms = (p.forms || []).map(Store.normalizeForm);
+    out.auth = Object.assign({ loginForm: 'LoginForm', allowSignUp: false, protectApi: true }, p.auth || {});
     return out;
   };
 
   Store.normalizeForm = function (f) {
-    const form = Object.assign({ id: U.uid(), name: 'Form1', title: 'Form1', width: 540, height: 400, backColor: '', font: 'Segoe UI', fontSize: 9, opacity: 100, radius: 0, showTitleBar: true, controls: [], events: {}, customHtml: '', customCss: '', code: '', phpCode: '' }, f);
+    const form = Object.assign({ id: U.uid(), name: 'Form1', title: 'Form1', width: 540, height: 400, backColor: '', font: 'Segoe UI', fontSize: 9, opacity: 100, radius: 0, showTitleBar: true, fillWindow: false, requireSignIn: false, roles: '', controls: [], events: {}, customHtml: '', customCss: '', code: '', phpCode: '' }, f);
     form.controls = (form.controls || []).map((c) => {
       const def = C.TYPES[c.type];
       if (!def) return null;
@@ -59,6 +60,7 @@
       c.id = c.id || U.uid();
       return c;
     }).filter(Boolean);
+    if (window.WBLayout) WBLayout.migrate(form);
     return form;
   };
 
@@ -122,8 +124,16 @@
     return n;
   };
 
-  Store.addForm = function (name, sample) {
-    const f = sample ? sampleForm(name) : Store.normalizeForm({ name, title: name });
+  /* template: 'blank' | 'sample' | 'login' | a ready form object (from the table wizard) */
+  Store.addForm = function (name, template, size) {
+    if (template === true) template = 'sample';
+    size = size || {};
+    let f;
+    if (template && typeof template === 'object') f = Store.normalizeForm(template);
+    else if (template === 'sample') f = sampleForm(name);
+    else if (template === 'login') f = loginForm(name);
+    else f = Store.normalizeForm({ name, title: name, width: size.width || 960, height: size.height || 600, layoutVersion: 2 });
+    f.fillWindow = true;
     f.name = name;
     Store.project.forms.push(f);
     Store.log('Created form ' + name);
@@ -133,7 +143,7 @@
 
   /* ---------- undo / redo ---------- */
   function h(formId) { return (Store.history[formId] = Store.history[formId] || { past: [], future: [] }); }
-  function snap(f) { return JSON.stringify({ controls: f.controls, width: f.width, height: f.height, title: f.title, backColor: f.backColor, font: f.font, fontSize: f.fontSize, opacity: f.opacity, radius: f.radius, showTitleBar: f.showTitleBar, events: f.events, name: f.name }); }
+  function snap(f) { return JSON.stringify({ controls: f.controls, width: f.width, height: f.height, title: f.title, backColor: f.backColor, font: f.font, fontSize: f.fontSize, opacity: f.opacity, radius: f.radius, showTitleBar: f.showTitleBar, fillWindow: f.fillWindow, requireSignIn: f.requireSignIn, roles: f.roles, events: f.events, name: f.name }); }
   /* Call BEFORE changing a form */
   Store.checkpoint = function (f) {
     const st = h(f.id);
@@ -191,13 +201,15 @@
       mk('CheckBox', 'chkNewsletter', 32, 152, 160, 20, { text: 'Send newsletter', dataField: 'customers.newsletter' }),
       mk('CheckBox', 'chkVip', 32, 176, 160, 20, { text: 'VIP customer', dataField: 'customers.vip' }),
       mk('PictureBox', 'picCustomer', 412, 20, 110, 96, { alt: 'Customer photo' }),
-      mk('DataGridView', 'dgvCustomers', 16, 220, 506, 140, { columns: ['id', 'name', 'email', 'type'], dataField: 'customers', autoLoad: true }, { CellClick: 'dgvCustomers_CellClick' }),
-      mk('Button', 'btnNew', 262, 376, 80, 28, { text: 'New' }, { Click: 'btnNew_Click' }),
-      mk('Button', 'btnSave', 352, 376, 80, 28, { text: 'Save' }, { Click: 'btnSave_Click' }),
-      mk('Button', 'btnDelete', 442, 376, 80, 28, { text: 'Delete' }, { Click: 'btnDelete_Click' })
+      mk('DataGridView', 'dgvCustomers', 16, 220, 506, 140, { columns: ['id', 'name', 'email', 'type'], dataField: 'customers', autoLoad: true, anchor: 'Top, Bottom, Left, Right' }, { CellClick: 'dgvCustomers_CellClick' }),
+      mk('Button', 'btnNew', 262, 376, 80, 28, { text: 'New', anchor: 'Bottom, Right' }, { Click: 'btnNew_Click' }),
+      mk('Button', 'btnSave', 352, 376, 80, 28, { text: 'Save', anchor: 'Bottom, Right' }, { Click: 'btnSave_Click' }),
+      mk('Button', 'btnDelete', 442, 376, 80, 28, { text: 'Delete', anchor: 'Bottom, Right' }, { Click: 'btnDelete_Click' })
     ];
     list.forEach((c) => { c.z = z++; });
     f.controls = list;
+    f.layoutVersion = 1;
+    WBLayout.migrate(f);
     f.events = { Load: 'Form_Load' };
     f.code = [
       'async function Form_Load(sender, e) {',
@@ -232,6 +244,74 @@
     return f;
   }
   Store.sampleForm = sampleForm;
+
+  /* ---------- Login form template ---------- */
+  function loginForm(name) {
+    const f = Store.normalizeForm({ name, title: 'Sign in', width: 960, height: 600, showTitleBar: false, backColor: '#f3f3f3', layoutVersion: 2 });
+    const mk = (type, nm, x, y, w, h, props, events) => {
+      const c = C.create(type, x, y, []);
+      c.name = nm; c.w = w; c.h = h;
+      Object.assign(c.props, { anchor: 'None' }, props || {});
+      c.events = events || {};
+      return c;
+    };
+    const px = 300, py = 140;
+    const pnl = mk('Panel', 'pnlSignIn', px, py, 360, 300, { backColor: '#ffffff', radius: 8 });
+    const list = [
+      pnl,
+      mk('Label', 'lblTitle', px + 32, py + 24, 296, 32, { text: 'Sign in', fontSize: 16, bold: true }),
+      mk('Label', 'lblEmail', px + 32, py + 72, 296, 20, { text: 'Email' }),
+      mk('TextBox', 'txtEmail', px + 32, py + 94, 296, 28, { placeholder: 'you@example.com' }, { KeyDown: 'txtEmail_KeyDown' }),
+      mk('Label', 'lblPassword', px + 32, py + 132, 296, 20, { text: 'Password' }),
+      mk('TextBox', 'txtPassword', px + 32, py + 154, 296, 28, { password: true }, { KeyDown: 'txtEmail_KeyDown' }),
+      mk('Button', 'btnSignIn', px + 32, py + 200, 296, 32, { text: 'Sign in', backColor: '#0067c0', foreColor: '#ffffff', bold: true, radius: 4 }, { Click: 'btnSignIn_Click' }),
+      mk('LinkLabel', 'lnkSignUp', px + 32, py + 244, 160, 20, { text: 'Create an account' }, { Click: 'lnkSignUp_Click' }),
+      mk('Label', 'lblMessage', px + 32, py + 268, 296, 20, { text: '', foreColor: '#c42b1c' })
+    ];
+    list.forEach((c, i) => { c.z = i; c.parent = i ? pnl.id : null; });
+    f.controls = list;
+    const others = (Store.project ? Store.project.forms : []).filter((x) => x.name !== name);
+    const first = others.length ? others[0].name : 'Form1';
+    f.events = { Load: 'Form_Load' };
+    f.code = [
+      '/* Sign-in works with your database: Supabase Auth, Firebase Auth, or PHP sessions (MariaDB/XAMPP).',
+      '   With no database it accepts any email and password, for testing. */',
+      'function Form_Load(sender, e) {',
+      '  txtEmail.focus();',
+      '}',
+      '',
+      'function nextForm() {',
+      "  return (Form.args && Form.args.next) || '" + first + "';",
+      '}',
+      '',
+      'async function btnSignIn_Click(sender, e) {',
+      "  lblMessage.text = '';",
+      '  try {',
+      '    await auth.signIn(txtEmail.text, txtPassword.text);',
+      '    Form.open(nextForm());',
+      '  } catch (err) {',
+      '    lblMessage.text = err.message;',
+      '  }',
+      '}',
+      '',
+      'async function lnkSignUp_Click(sender, e) {',
+      '  e.preventDefault();',
+      "  lblMessage.text = '';",
+      '  try {',
+      '    await auth.signUp(txtEmail.text, txtPassword.text);',
+      '    Form.open(nextForm());',
+      '  } catch (err) {',
+      '    lblMessage.text = err.message;',
+      '  }',
+      '}',
+      '',
+      'function txtEmail_KeyDown(sender, e) {',
+      "  if (e.key === 'Enter') btnSignIn_Click();",
+      '}'
+    ].join('\n');
+    return f;
+  }
+  Store.loginForm = loginForm;
 
   window.Store = Store;
 })();

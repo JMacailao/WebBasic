@@ -47,7 +47,7 @@
     const groups = {};
     files.forEach((f) => { const i = f.path.lastIndexOf('/'); const d = i < 0 ? '' : f.path.slice(0, i + 1); (groups[d] = groups[d] || []).push(f); });
     const changes = p.repo ? Sync.changes(p) : null;
-    body.innerHTML = `<div class="row" style="padding:4px"><button type="button" class="btn sm" data-a="zip">Download zip</button>${p.repo ? '<button type="button" class="btn sm primary" data-a="push">Save to GitHub</button>' : ''}</div>
+    body.innerHTML = `<div class="row" style="padding:4px"><button type="button" class="btn sm" data-a="zip">Download zip</button>${p.repo ? '<button type="button" class="btn sm primary" data-a="push">Save to GitHub</button><button type="button" class="btn sm" data-a="history">History</button>' : ''}</div>
       ${changes ? '<p class="hint" style="margin:4px 8px">' + (changes.changed.length + changes.deletes.length ? (changes.changed.length + changes.deletes.length) + ' file(s) not on GitHub yet' : 'Everything is on GitHub') + '</p>' : ''}
       <div class="file-dir">${U.esc(p.repo ? p.repo.name : p.name)}/</div>` +
       Object.keys(groups).sort((a, b) => (a === '' ? -1 : b === '' ? 1 : a.localeCompare(b))).map((d) =>
@@ -65,6 +65,7 @@
       const a = e.target.closest('[data-a]');
       if (a && a.dataset.a === 'zip') App.exportZip();
       if (a && a.dataset.a === 'push') App.pushDialog();
+      if (a && a.dataset.a === 'history') App.history();
       const r = e.target.closest('[data-path]');
       if (r) Panels.viewFile(files.find((f) => f.path === r.dataset.path));
     };
@@ -202,10 +203,25 @@
       '<div style="margin-top:12px">' + settings + '</div>' +
       '<div class="tool-group" style="margin:12px 2px 6px">Tables from DataField</div>' +
       (tnames.length ? tnames.map((n) => '<div class="small" style="padding:4px 2px"><b>' + U.esc(n) + '</b>: ' + U.esc(Object.keys(t[n].columns).join(', ') || '(no columns yet)') + '</div>').join('') : '<p class="hint" style="margin:0 2px">Set DataField on a control, for example <code>customers.name</code>, and the table appears here.</p>') +
-      (tnames.length && d.provider !== 'none' ? '<button type="button" class="btn sm" data-a="sql" style="margin-top:8px">' + (d.provider === 'firebase' ? 'Show security rules' : 'Show table SQL') + '</button>' : '');
+      (tnames.length && d.provider !== 'none' ? '<button type="button" class="btn sm" data-a="sql" style="margin-top:8px">' + (d.provider === 'firebase' ? 'Show security rules' : 'Show table SQL') + '</button>' : '') +
+      '<div class="tool-group" style="margin:16px 2px 6px">Sign-in for your app</div>' +
+      '<p class="hint" style="margin:0 2px 8px">' + ({ supabase: 'Uses Supabase Auth (email and password).', firebase: 'Uses Firebase Auth (email and password). Roles come from users/{uid}.role in Firestore.', mariadb: 'Uses PHP sessions and a users table. The first account becomes admin.', xampp: 'Uses PHP sessions and a users table. The first account becomes admin.', none: 'Browser only: any email and password works, for testing.' }[d.provider] || '') + '</p>' +
+      '<div class="field"><label class="lbl" for="auLogin">Login form</label><select class="fld" id="auLogin">' + p.forms.map((f) => '<option' + (f.name === p.auth.loginForm ? ' selected' : '') + '>' + U.esc(f.name) + '</option>').join('') + (p.forms.some((f) => f.name === p.auth.loginForm) ? '' : '<option selected>' + U.esc(p.auth.loginForm) + ' (not made yet)</option>') + '</select></div>' +
+      '<label class="check"><input type="checkbox" id="auSignUp"' + (p.auth.allowSignUp ? ' checked' : '') + '><span>Let people create their own account</span></label>' +
+      (WBGen.isPhpDb(p) ? '<label class="check"><input type="checkbox" id="auProtect"' + (p.auth.protectApi ? ' checked' : '') + '><span>Only signed-in people can use the database API</span></label>' : '') +
+      (p.forms.some((f) => f.name === p.auth.loginForm) ? '' : '<button type="button" class="btn sm primary" data-a="addlogin" style="margin-top:6px">Add a Login form</button>') +
+      '<p class="hint" style="margin:8px 2px 0">To protect a form: select the form, then turn on <b>Requires sign-in</b> in its properties.</p>';
     body.onclick = (e) => {
       const b = e.target.closest('[data-p]');
       if (b) { d.provider = b.dataset.p; Store.log('Database set to ' + b.querySelector('b').textContent); Store.save(); Panels.dbEditor(body, onChange, compact); onChange && onChange(); return; }
+      if (e.target.closest('[data-a="addlogin"]')) {
+        const name = Store.project.forms.some((f) => f.name === p.auth.loginForm) ? Store.uniqueFormName('LoginForm') : p.auth.loginForm;
+        const f = Store.addForm(name, 'login');
+        p.auth.loginForm = f.name;
+        Store.save();
+        if (window.WBEditor && WBEditor.active) WBEditor.openForm(f.id); else App.go('#editor/' + f.id);
+        return;
+      }
       const a = e.target.closest('[data-a="sql"]');
       if (a) {
         const content = d.provider === 'supabase' ? WBGen.schemaSupabase(p) : d.provider === 'firebase' ? WBGen.firestoreRules(p) : WBGen.schemaMysql(p);
@@ -224,6 +240,9 @@
       else if (id === 'dbPort') d.mysql.port = e.target.value.trim();
       else if (id === 'dbName') d.mysql.name = e.target.value.trim();
       else if (id === 'dbUser') d.mysql.user = e.target.value.trim();
+      else if (id === 'auLogin') p.auth.loginForm = e.target.value.replace(/ \(not made yet\)$/, '');
+      else if (id === 'auSignUp') p.auth.allowSignUp = e.target.checked;
+      else if (id === 'auProtect') p.auth.protectApi = e.target.checked;
       else if (e.target.name === 'dbMode') { p.exportMode = e.target.value; Store.log('Export mode set to ' + (p.exportMode === 'php' ? 'Native PHP' : 'JS + API')); }
       Store.save();
       onChange && onChange();
@@ -308,6 +327,11 @@
       case 'select': return '<select id="' + id + '">' + def.options.map((o) => '<option value="' + U.esc(o) + '"' + (String(o) === String(v) ? ' selected' : '') + '>' + U.esc(o || '(default)') + '</option>').join('') + '</select>';
       case 'list': return '<textarea id="' + id + '" rows="3">' + U.esc((Array.isArray(v) ? v : []).join('\n')) + '</textarea>';
       case 'textarea': return '<textarea id="' + id + '" rows="4">' + U.esc(v) + '</textarea>';
+      case 'anchor': {
+        const a = String(v || '');
+        return '<span id="' + id + '" class="anchor-ed" role="group" aria-label="Anchor">' + ['Top', 'Left', 'Right', 'Bottom'].map((n) =>
+          '<label title="Stick to the ' + n.toLowerCase() + ' edge"><input type="checkbox" value="' + n + '"' + (a.indexOf(n) >= 0 ? ' checked' : '') + '>' + n[0] + '</label>').join('') + '</span>';
+      }
       case 'image': return '<select id="' + id + '"><option value="">(none)</option>' + (Store.project.images || []).map((i) => '<option' + (i.name === v ? ' selected' : '') + '>' + U.esc(i.name) + '</option>').join('') + '<option value="__upload">Upload…</option></select>';
       default: return '<input type="text" id="' + id + '" value="' + U.esc(v) + '"' + (def.hint ? ' placeholder="' + U.esc(def.hint) + '"' : '') + ' spellcheck="false">';
     }
@@ -317,6 +341,7 @@
     if (def.type === 'bool') return el.checked;
     if (def.type === 'number' || def.type === 'range') { const n = parseFloat(el.value); return isNaN(n) ? old : n; }
     if (def.type === 'list') return el.value.split('\n').map((s) => s.trim()).filter((s) => s !== '');
+    if (def.type === 'anchor') { const on = $$('input:checked', el).map((x) => x.value); return on.length ? on.join(', ') : 'None'; }
     return el.value;
   }
 
@@ -552,17 +577,31 @@
         <div class="pane"><div class="pane-title">Generated file (read only)</div><pre class="gen"></pre></div>
       </div>`;
     const ta = $('textarea', box);
+    const native = WBGen.nativeMode(Store.project);
+    const mode = WBCode.modeFor(Ed.codeTab, native);
+    Ed.codeCM = null;
+    Ed.genCM = null;
     if (ta) {
       ta.value = m.edit.get() || '';
-      ta.addEventListener('input', () => { m.edit.set(ta.value); Store.save(); Ed.renderCodeSoon(); });
-      ta.addEventListener('keydown', (e) => {
-        if (e.key === 'Tab' && !e.shiftKey) {
-          e.preventDefault();
-          const s = ta.selectionStart, en = ta.selectionEnd;
-          ta.setRangeText('  ', s, en, 'end');
-          ta.dispatchEvent(new Event('input'));
-        }
-      });
+      const onChange = (v) => { m.edit.set(v); Store.save(); Ed.renderCodeSoon(); };
+      if (Ed.codeOpen && WBCode.available()) {
+        Ed.codeCM = WBCode.editor(ta, Ed.codeTab === 'html' ? 'htmlmixed' : mode, onChange);
+      } else {
+        ta.addEventListener('input', () => onChange(ta.value));
+        ta.addEventListener('keydown', (e) => {
+          if (e.key === 'Tab' && !e.shiftKey) {
+            e.preventDefault();
+            const s = ta.selectionStart, en = ta.selectionEnd;
+            ta.setRangeText('  ', s, en, 'end');
+            ta.dispatchEvent(new Event('input'));
+          }
+        });
+      }
+    }
+    const pre = $('.gen', box);
+    if (Ed.codeOpen && WBCode.available()) {
+      Ed.genCM = WBCode.viewer(pre.parentElement, mode);
+      pre.remove();
     }
     Ed.updateGenerated();
     if (Ed.applyLayout) Ed.applyLayout();
@@ -572,7 +611,7 @@
       const a = e.target.closest('[data-a]');
       if (!a) return;
       if (a.dataset.a === 'toggle') Ed.togglePanel('code');
-      if (a.dataset.a === 'copy') U.copyText(ta && document.activeElement === ta ? ta.value : $('.gen', box).textContent);
+      if (a.dataset.a === 'copy') U.copyText(Ed.codeCM && Ed.codeCM.hasFocus() ? Ed.codeCM.getValue() : Ed.genCM ? Ed.genCM.getValue() : ($('.gen', box) || {}).textContent || '');
     };
     const sc = $('#codeScope', box);
     if (sc) sc.onchange = () => { Ed.codeScope = sc.value; Ed.renderCode(); };
@@ -580,8 +619,38 @@
   };
 
   Ed.updateGenerated = function () {
+    if (!Ed.codeOpen) return;
+    let text;
+    try { text = codeModel().gen(); } catch (e) { text = 'Could not build this file: ' + e.message; }
+    if (Ed.genCM && document.body.contains(Ed.genCM.getWrapperElement())) {
+      if (Ed.genCM.getValue() !== text) {
+        const sc = Ed.genCM.getScrollInfo();
+        Ed.genCM.setValue(text);
+        Ed.genCM.scrollTo(sc.left, sc.top);
+      }
+      return;
+    }
     const pre = $('.ed-code .gen', Ed.root);
-    if (!pre || !Ed.codeOpen) return;
-    try { pre.textContent = codeModel().gen(); } catch (e) { pre.textContent = 'Could not build this file: ' + e.message; }
+    if (pre) pre.textContent = text;
+  };
+
+  /* Put the cursor inside a handler (used by double-click and Events > Add) */
+  Ed.focusHandler = function (name) {
+    const re = new RegExp('function\\s+' + name + '\\s*\\(');
+    if (Ed.codeCM) {
+      const v = Ed.codeCM.getValue();
+      const m = v.search(re);
+      Ed.codeCM.focus();
+      if (m >= 0) {
+        const pos = Ed.codeCM.posFromIndex(v.indexOf('{', m) + 4);
+        Ed.codeCM.setCursor(pos);
+        Ed.codeCM.scrollIntoView(pos, 60);
+      }
+      return;
+    }
+    const ta = $('.ed-code textarea', Ed.root);
+    if (!ta) return;
+    const m = ta.value.search(re);
+    if (m >= 0) { const pos = ta.value.indexOf('{', m) + 4; ta.focus(); ta.setSelectionRange(pos, pos); }
   };
 })();
