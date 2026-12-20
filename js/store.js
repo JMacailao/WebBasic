@@ -1,0 +1,237 @@
+/* WebBasic - the project in memory, saved automatically, with undo and redo */
+(function () {
+  'use strict';
+  const C = window.WBControls;
+
+  const Store = {
+    project: null,
+    key: null,
+    history: {},          /* formId -> { past: [], future: [] } */
+    listeners: [],
+    saving: false
+  };
+
+  Store.on = (fn) => Store.listeners.push(fn);
+  Store.emit = (what) => Store.listeners.forEach((fn) => { try { fn(what); } catch (e) { console.error(e); } });
+
+  Store.defaults = function (name) {
+    const now = new Date().toISOString();
+    return {
+      version: 1,
+      name: name || 'My forms',
+      formsFolder: 'forms/',
+      exportMode: 'js',
+      pwa: true,
+      db: { provider: 'none', supabaseUrl: '', supabaseKey: '', firebase: { apiKey: '', authDomain: '', projectId: '', storageBucket: '', appId: '' }, mysql: { host: 'localhost', port: '3306', name: 'webbasic', user: 'root' } },
+      repo: null,
+      forms: [],
+      images: [],
+      commonCss: '',
+      commonJs: '',
+      activity: [],
+      sync: { pushedHashes: {}, lastPushAt: null, lastPullAt: null },
+      createdAt: now,
+      updatedAt: now
+    };
+  };
+
+  /* Fill in anything missing (older files, files from GitHub) */
+  Store.normalize = function (p) {
+    const d = Store.defaults(p.name);
+    const out = Object.assign(d, p);
+    out.db = Object.assign(d.db, p.db || {});
+    out.db.firebase = Object.assign({}, Store.defaults().db.firebase, (p.db && p.db.firebase) || {});
+    out.db.mysql = Object.assign({}, Store.defaults().db.mysql, (p.db && p.db.mysql) || {});
+    out.sync = Object.assign({ pushedHashes: {}, lastPushAt: null, lastPullAt: null }, p.sync || {});
+    out.activity = p.activity || [];
+    out.images = (p.images || []).filter((i) => i && i.name);
+    out.forms = (p.forms || []).map(Store.normalizeForm);
+    return out;
+  };
+
+  Store.normalizeForm = function (f) {
+    const form = Object.assign({ id: U.uid(), name: 'Form1', title: 'Form1', width: 540, height: 400, backColor: '', font: 'Segoe UI', fontSize: 9, opacity: 100, showTitleBar: true, controls: [], events: {}, customHtml: '', customCss: '', code: '', phpCode: '' }, f);
+    form.controls = (form.controls || []).map((c) => {
+      const def = C.TYPES[c.type];
+      if (!def) return null;
+      c.props = Object.assign(U.clone(C.COMMON_PROPS), U.clone(def.props), c.props || {});
+      c.events = c.events || {};
+      c.id = c.id || U.uid();
+      return c;
+    }).filter(Boolean);
+    return form;
+  };
+
+  Store.keyFor = (repo) => repo ? 'gh:' + repo.owner.toLowerCase() + '/' + repo.name.toLowerCase() : 'local:' + U.uid();
+
+  Store.open = async function (key) {
+    const p = await U.store.get('project:' + key);
+    if (!p) return null;
+    Store.project = Store.normalize(p);
+    Store.key = key;
+    Store.history = {};
+    U.pref.set('lastProject', key);
+    Store.emit('project');
+    return Store.project;
+  };
+
+  Store.use = async function (project, key) {
+    Store.project = Store.normalize(project);
+    Store.key = key;
+    Store.history = {};
+    U.pref.set('lastProject', key);
+    await Store.saveNow();
+    Store.emit('project');
+    return Store.project;
+  };
+
+  Store.list = async function () {
+    return (await U.store.get('projects')) || [];
+  };
+
+  Store.saveNow = async function () {
+    if (!Store.project) return;
+    Store.project.updatedAt = new Date().toISOString();
+    await U.store.set('project:' + Store.key, Store.project);
+    const list = (await Store.list()).filter((x) => x.key !== Store.key);
+    list.unshift({ key: Store.key, name: Store.project.name, repo: Store.project.repo, updatedAt: Store.project.updatedAt });
+    await U.store.set('projects', list.slice(0, 50));
+    Store.emit('saved');
+  };
+  Store.save = U.debounce(() => Store.saveNow(), 400);
+
+  Store.removeProject = async function (key) {
+    await U.store.del('project:' + key);
+    await U.store.set('projects', (await Store.list()).filter((x) => x.key !== key));
+  };
+
+  Store.log = function (text) {
+    if (!Store.project) return;
+    Store.project.activity.unshift({ at: new Date().toISOString(), text });
+    Store.project.activity = Store.project.activity.slice(0, 60);
+    Store.save();
+  };
+
+  Store.form = (id) => Store.project && Store.project.forms.find((f) => f.id === id);
+
+  /* ---------- forms ---------- */
+  Store.uniqueFormName = function (base) {
+    const names = Store.project.forms.map((f) => f.name);
+    let n = base, i = 1;
+    while (names.indexOf(n) >= 0) n = base + (++i);
+    return n;
+  };
+
+  Store.addForm = function (name, sample) {
+    const f = sample ? sampleForm(name) : Store.normalizeForm({ name, title: name });
+    f.name = name;
+    Store.project.forms.push(f);
+    Store.log('Created form ' + name);
+    Store.save();
+    return f;
+  };
+
+  /* ---------- undo / redo ---------- */
+  function h(formId) { return (Store.history[formId] = Store.history[formId] || { past: [], future: [] }); }
+  function snap(f) { return JSON.stringify({ controls: f.controls, width: f.width, height: f.height, title: f.title, backColor: f.backColor, font: f.font, fontSize: f.fontSize, opacity: f.opacity, showTitleBar: f.showTitleBar, events: f.events, name: f.name }); }
+  /* Call BEFORE changing a form */
+  Store.checkpoint = function (f) {
+    const st = h(f.id);
+    const s = snap(f);
+    if (st.past[st.past.length - 1] === s) return false;
+    st.past.push(s);
+    if (st.past.length > 150) st.past.shift();
+    st.future = [];
+    return true;
+  };
+  /* Take back a checkpoint when nothing changed after all */
+  Store.dropCheckpoint = function (f) { h(f.id).past.pop(); };
+  function restore(f, s) {
+    const o = JSON.parse(s);
+    Object.assign(f, o);
+  }
+  Store.undo = function (f) {
+    const st = h(f.id);
+    if (!st.past.length) return false;
+    st.future.push(snap(f));
+    restore(f, st.past.pop());
+    Store.save();
+    return true;
+  };
+  Store.redo = function (f) {
+    const st = h(f.id);
+    if (!st.future.length) return false;
+    st.past.push(snap(f));
+    restore(f, st.future.pop());
+    Store.save();
+    return true;
+  };
+  Store.canUndo = (f) => !!h(f.id).past.length;
+  Store.canRedo = (f) => !!h(f.id).future.length;
+
+  /* ---------- sample form (Customer entry) ---------- */
+  function sampleForm(name) {
+    const f = Store.normalizeForm({ name, title: 'Customer entry', width: 540, height: 420 });
+    const mk = (type, nm, x, y, w, h, props, events) => {
+      const c = C.create(type, x, y, []);
+      c.name = nm; c.w = w; c.h = h;
+      Object.assign(c.props, props || {});
+      c.events = events || {};
+      return c;
+    };
+    let z = 0;
+    const list = [
+      mk('GroupBox', 'grpOptions', 16, 132, 380, 74, { text: 'Options' }),
+      mk('Label', 'lblName', 16, 22, 104, 20, { text: 'Customer name:' }),
+      mk('TextBox', 'txtName', 136, 20, 260, 24, { dataField: 'customers.name', placeholder: 'Full name' }),
+      mk('Label', 'lblEmail', 16, 58, 104, 20, { text: 'Email:' }),
+      mk('TextBox', 'txtEmail', 136, 56, 260, 24, { dataField: 'customers.email' }),
+      mk('Label', 'lblType', 16, 94, 104, 20, { text: 'Customer type:' }),
+      mk('ComboBox', 'cboType', 136, 92, 160, 24, { items: ['Retail', 'Wholesale', 'Online'], selectedIndex: 0, dataField: 'customers.type' }),
+      mk('CheckBox', 'chkNewsletter', 32, 152, 160, 20, { text: 'Send newsletter', dataField: 'customers.newsletter' }),
+      mk('CheckBox', 'chkVip', 32, 176, 160, 20, { text: 'VIP customer', dataField: 'customers.vip' }),
+      mk('PictureBox', 'picCustomer', 412, 20, 110, 96, { alt: 'Customer photo' }),
+      mk('DataGridView', 'dgvCustomers', 16, 220, 506, 140, { columns: ['id', 'name', 'email', 'type'], dataField: 'customers', autoLoad: true }, { CellClick: 'dgvCustomers_CellClick' }),
+      mk('Button', 'btnNew', 262, 376, 80, 28, { text: 'New' }, { Click: 'btnNew_Click' }),
+      mk('Button', 'btnSave', 352, 376, 80, 28, { text: 'Save' }, { Click: 'btnSave_Click' }),
+      mk('Button', 'btnDelete', 442, 376, 80, 28, { text: 'Delete' }, { Click: 'btnDelete_Click' })
+    ];
+    list.forEach((c) => { c.z = z++; });
+    f.controls = list;
+    f.events = { Load: 'Form_Load' };
+    f.code = [
+      'async function Form_Load(sender, e) {',
+      '  txtName.focus();',
+      '}',
+      '',
+      'async function btnSave_Click(sender, e) {',
+      "  if (txtName.text.trim() === '') {",
+      "    await MessageBox.show('Please type the customer name.', 'Missing info');",
+      '    return;',
+      '  }',
+      "  await Form.save('customers');",
+      "  dgvCustomers.dataSource = await data.list('customers');",
+      "  MessageBox.show('Customer saved.', 'Save');",
+      '}',
+      '',
+      'function btnNew_Click(sender, e) {',
+      "  Form.clear('customers');",
+      '  txtName.focus();',
+      '}',
+      '',
+      'async function btnDelete_Click(sender, e) {',
+      "  if (!(await MessageBox.confirm('Delete this customer?', 'Delete'))) return;",
+      "  await Form.remove('customers');",
+      "  dgvCustomers.dataSource = await data.list('customers');",
+      '}',
+      '',
+      'function dgvCustomers_CellClick(sender, e) {',
+      "  Form.setRecord(e.row, 'customers');",
+      '}'
+    ].join('\n');
+    return f;
+  }
+  Store.sampleForm = sampleForm;
+
+  window.Store = Store;
+})();

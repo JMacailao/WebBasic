@@ -1,0 +1,853 @@
+/* WebBasic - the editing area: drag and drop designer */
+(function () {
+  'use strict';
+  const C = window.WBControls;
+  const $ = U.$, $$ = U.$$;
+  const GRID = 8;
+
+  const ICON = {
+    Button: '<rect x="3" y="7" width="18" height="10" rx="2"/>',
+    Label: '<path d="M6 17L10 7h1l4 10M7.5 13.5h6"/>',
+    TextBox: '<rect x="3" y="7" width="18" height="10"/><path d="M7 10v4"/>',
+    CheckBox: '<rect x="5" y="5" width="14" height="14" rx="1"/><path d="M8 12l3 3 5-6"/>',
+    RadioButton: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="3"/>',
+    ComboBox: '<rect x="3" y="7" width="18" height="10"/><path d="M14 7v10M16 11l1.5 2 1.5-2"/>',
+    ListBox: '<rect x="4" y="4" width="16" height="16"/><path d="M7 8h10M7 12h10M7 16h6"/>',
+    DateTimePicker: '<rect x="4" y="5" width="16" height="15" rx="1"/><path d="M4 10h16M8 3v4M16 3v4"/>',
+    NumericUpDown: '<rect x="3" y="7" width="18" height="10"/><path d="M16 10l1.5-1.5L19 10M16 14l1.5 1.5L19 14"/>',
+    LinkLabel: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+    PictureBox: '<rect x="4" y="4" width="16" height="16" rx="2"/><circle cx="9" cy="9" r="1.5"/><path d="M4 16l5-5 4 4 3-3 4 4"/>',
+    ProgressBar: '<rect x="3" y="9" width="18" height="6" rx="1"/><path d="M5 12h7"/>',
+    HtmlBox: '<path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13 6l-2 12"/>',
+    GroupBox: '<path d="M8 6H4v14h16V6h-8"/>',
+    Panel: '<rect x="4" y="4" width="16" height="16" stroke-dasharray="3 2"/>',
+    DataGridView: '<rect x="3" y="5" width="18" height="14"/><path d="M3 10h18M9 5v14M15 5v14"/>',
+    Timer: '<circle cx="12" cy="13" r="7"/><path d="M12 9v4l2 2M10 3h4"/>'
+  };
+  const icon = (t, size) => '<svg aria-hidden="true" width="' + (size || 18) + '" height="' + (size || 18) + '" viewBox="0 0 24 24" fill="none" stroke="#3b3b3b" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' + (ICON[t] || '') + '</svg>';
+
+  const Ed = {
+    root: null, form: null, sel: [], zoom: 1, grid: true, snap: true, placing: null,
+    leftTab: 'tools', rightTab: 'props', codeTab: 'js', codeScope: 'form', codeOpen: true,
+    clipboard: null, pasteCount: 0, active: false
+  };
+  window.WBEditor = Ed;
+  Ed.icon = icon;
+
+  /* ---------------- mount ---------------- */
+  Ed.mount = function (root, formId) {
+    const p = Store.project;
+    Ed.root = root;
+    Ed.form = (formId && Store.form(formId)) || p.forms[0];
+    Ed.sel = [];
+    Ed.active = true;
+    Ed.zoom = U.pref.get('zoom', window.innerWidth < 700 ? 0.75 : 1);
+    Ed.grid = U.pref.get('grid', true);
+    Ed.snap = U.pref.get('snap', true);
+    Ed.codeOpen = U.pref.get('codeOpen', window.innerWidth >= 700);
+    root.innerHTML = '';
+    const ed = U.el(`<div class="ed">
+      <header class="ed-top"></header>
+      <div class="ed-main">
+        <aside class="ed-left" aria-label="Toolbox and project"></aside>
+        <section class="ed-center" aria-label="Form designer">
+          <div class="ed-canvasbar"></div>
+          <div class="ed-canvas" tabindex="-1"><div class="ed-stage"></div></div>
+          <section class="ed-code" aria-label="Code"></section>
+        </section>
+        <aside class="ed-right" aria-label="Properties"></aside>
+      </div>
+      <footer class="ed-status" aria-live="polite"></footer>
+    </div>`);
+    root.appendChild(ed);
+    Ed.el = {
+      top: $('.ed-top', ed), left: $('.ed-left', ed), right: $('.ed-right', ed), bar: $('.ed-canvasbar', ed),
+      canvas: $('.ed-canvas', ed), stage: $('.ed-stage', ed), code: $('.ed-code', ed), status: $('.ed-status', ed)
+    };
+    ensureBaseStyle();
+    Ed.renderAll();
+    if (location.hash !== '#editor/' + Ed.form.id) history.replaceState(null, '', '#editor/' + Ed.form.id);
+  };
+
+  Ed.unmount = function () { Ed.active = false; };
+
+  function ensureBaseStyle() {
+    if ($('#wb-base-style')) return;
+    const css = WBGen.baseCss().split('@media (max-width:600px)')[0];
+    const st = document.createElement('style');
+    st.id = 'wb-base-style';
+    st.textContent = css;
+    document.head.appendChild(st);
+  }
+
+  Ed.renderAll = function () {
+    renderTop();
+    Ed.renderLeft();
+    renderBar();
+    Ed.renderCanvas();
+    Ed.renderRight();
+    Ed.renderCode();
+    Ed.renderStatus();
+  };
+
+  /* After a change: redraw what depends on the model */
+  Ed.refresh = function (opts) {
+    opts = opts || {};
+    Ed.sel = Ed.sel.filter((id) => Ed.form.controls.some((c) => c.id === id));
+    Ed.renderCanvas();
+    if (!opts.keepProps) Ed.renderRight();
+    Ed.renderCodeSoon();
+    Ed.renderStatus();
+    renderTop();
+    if (Ed.leftTab !== 'tools' && Ed.leftTab !== 'data') Ed.renderLeft();
+  };
+
+  /* Wrap every edit: undo point + save */
+  Ed.change = function (fn, opts) {
+    Store.checkpoint(Ed.form);
+    fn();
+    Ed.form.updatedAt = new Date().toISOString();
+    Store.save();
+    Ed.refresh(opts);
+  };
+
+  Ed.selected = () => Ed.sel.map((id) => Ed.form.controls.find((c) => c.id === id)).filter(Boolean);
+  Ed.primary = () => Ed.selected()[0] || null;
+
+  /* ---------------- top bar ---------------- */
+  Ed.renderTop = () => renderTop();
+  function renderTop() {
+    const p = Store.project, f = Ed.form;
+    const top = Ed.el.top;
+    const php = WBGen.isPhpDb(p);
+    top.innerHTML = `
+      <button type="button" class="btn ghost ed-only-small" data-act="toggle-left" aria-label="Show toolbox">Tools</button>
+      <div class="crumb">
+        <a href="#dashboard" class="wide" style="font-weight:600;text-decoration:none">WebBasic</a>
+        <span class="wide muted">/</span>
+        <label class="sr" for="formPick">Form</label>
+        <select id="formPick">${p.forms.map((x) => '<option value="' + x.id + '"' + (x.id === f.id ? ' selected' : '') + '>' + U.esc(x.name) + '</option>').join('')}<option value="__new">+ New form…</option></select>
+      </div>
+      <button type="button" class="btn" data-act="undo" ${Store.canUndo(f) ? '' : 'disabled'} title="Undo (Ctrl+Z)">Undo <kbd class="wide">Ctrl+Z</kbd></button>
+      <button type="button" class="btn" data-act="redo" ${Store.canRedo(f) ? '' : 'disabled'} title="Redo (Ctrl+Y)">Redo <kbd class="wide">Ctrl+Y</kbd></button>
+      <button type="button" class="btn wide" data-act="shortcuts" title="Keyboard shortcuts (Ctrl+/)">Shortcuts</button>
+      <span class="sep wide"></span>
+      <button type="button" class="btn" data-act="preview" title="Preview (F5)">Preview</button>
+      ${php ? '<button type="button" class="btn wide" data-act="xampp" style="border-color:#e8a33d;background:#fff4e5;color:#6b3d00">Run on XAMPP</button>' : ''}
+      <button type="button" class="btn" data-act="save" title="Save (Ctrl+S)">Save</button>
+      ${p.repo ? '<button type="button" class="btn primary" data-act="push" title="Save to GitHub (Ctrl+Shift+S)">Save to GitHub</button>' : '<button type="button" class="btn primary" data-act="zip">Download zip</button>'}
+      <button type="button" class="btn ghost ed-only-small" data-act="toggle-right" aria-label="Show properties">Props</button>`;
+    $('#formPick', top).onchange = (e) => {
+      if (e.target.value === '__new') { e.target.value = f.id; Ed.newForm(); return; }
+      Ed.openForm(e.target.value);
+    };
+    top.onclick = (e) => {
+      const b = e.target.closest('[data-act]');
+      if (!b) return;
+      const a = b.dataset.act;
+      if (a === 'undo') Ed.undo();
+      else if (a === 'redo') Ed.redo();
+      else if (a === 'shortcuts') Ed.showShortcuts();
+      else if (a === 'preview') Ed.preview();
+      else if (a === 'xampp') App.xamppHelp();
+      else if (a === 'save') Ed.saveLocal();
+      else if (a === 'push') App.pushDialog();
+      else if (a === 'zip') App.exportZip();
+      else if (a === 'toggle-left') { Ed.el.left.classList.toggle('open'); Ed.el.right.classList.remove('open'); }
+      else if (a === 'toggle-right') { Ed.el.right.classList.toggle('open'); Ed.el.left.classList.remove('open'); }
+    };
+  }
+
+  Ed.openForm = function (id) {
+    const f = Store.form(id);
+    if (!f) return;
+    Ed.form = f; Ed.sel = []; Ed.placing = null;
+    history.replaceState(null, '', '#editor/' + f.id);
+    Ed.renderAll();
+  };
+
+  Ed.newForm = async function () {
+    const f = await Ed.newFormDialog();
+    if (f) Ed.openForm(f.id);
+  };
+
+  /* Ask for a name and make the form. Works from any screen. */
+  Ed.newFormDialog = async function () {
+    const node = U.el(`<div>
+      <div class="field"><label class="lbl" for="nfName">Form name</label><input id="nfName" class="fld" type="text" value="${U.esc(Store.uniqueFormName('Form'))}"><div class="hint">Letters, numbers and _ only. It becomes the file names: Name.html, Name.css, Name.js</div></div>
+      <label class="check"><input type="checkbox" id="nfSample"><span>Start from the sample Customer entry form</span></label></div>`);
+    const res = await U.dialog({
+      title: 'New form', node,
+      buttons: [{ label: 'Cancel', value: null }, {
+        label: 'Create', primary: true,
+        onClick: (body) => {
+          const n = $('#nfName', body).value.trim();
+          if (!C.validName(n)) { U.toast('Use letters, numbers and _ only, starting with a letter.', 'bad'); return false; }
+          if (Store.project.forms.some((x) => x.name === n)) { U.toast('There is already a form with that name.', 'bad'); return false; }
+          return true;
+        },
+        value: (body) => ({ name: $('#nfName', body).value.trim(), sample: $('#nfSample', body).checked })
+      }]
+    });
+    if (!res) return null;
+    return Store.addForm(res.name, res.sample);
+  };
+
+  Ed.saveLocal = async function () {
+    await Store.saveNow();
+    U.toast('Saved on this device' + (Store.project.repo ? '. Use Save to GitHub to commit.' : '.'), 'ok');
+  };
+
+  Ed.undo = function () { if (Store.undo(Ed.form)) { Ed.refresh(); U.toast('Undo'); } };
+  Ed.redo = function () { if (Store.redo(Ed.form)) { Ed.refresh(); U.toast('Redo'); } };
+
+  /* ---------------- canvas bar ---------------- */
+  function renderBar() {
+    const b = Ed.el.bar;
+    b.innerHTML = `
+      <label class="sr" for="zoomSel">Zoom</label>
+      <select id="zoomSel">${[0.5, 0.75, 1, 1.25, 1.5, 2].map((z) => '<option value="' + z + '"' + (z === Ed.zoom ? ' selected' : '') + '>' + Math.round(z * 100) + '%</option>').join('')}</select>
+      <button type="button" class="btn sm" data-a="grid" aria-pressed="${Ed.grid}">Grid</button>
+      <button type="button" class="btn sm" data-a="snap" aria-pressed="${Ed.snap}">Snap to grid</button>
+      <button type="button" class="btn sm" data-a="code" aria-pressed="${Ed.codeOpen}">Code</button>
+      <span class="muted small" style="margin-left:auto">${Ed.placing ? 'Tap the form to place a ' + Ed.placing + '. Esc to cancel.' : 'Drag controls from the toolbox. Double-click a control to write its code.'}</span>`;
+    $('#zoomSel', b).onchange = (e) => { Ed.setZoom(+e.target.value); };
+    b.onclick = (e) => {
+      const t = e.target.closest('[data-a]');
+      if (!t) return;
+      if (t.dataset.a === 'grid') { Ed.grid = !Ed.grid; U.pref.set('grid', Ed.grid); }
+      if (t.dataset.a === 'snap') { Ed.snap = !Ed.snap; U.pref.set('snap', Ed.snap); }
+      if (t.dataset.a === 'code') { Ed.codeOpen = !Ed.codeOpen; U.pref.set('codeOpen', Ed.codeOpen); Ed.renderCode(); }
+      renderBar();
+      Ed.renderCanvas();
+    };
+  }
+  Ed.renderBar = renderBar;
+  Ed.setZoom = function (z) {
+    Ed.zoom = U.clamp(Math.round(z * 100) / 100, 0.25, 3);
+    U.pref.set('zoom', Ed.zoom);
+    renderBar();
+    Ed.renderCanvas();
+  };
+
+  /* ---------------- canvas ---------------- */
+  function imagesMap() {
+    const m = {};
+    (Store.project.images || []).forEach((i) => { m[i.name] = i.dataUrl; });
+    return m;
+  }
+
+  function styleFor(c, f) {
+    const s = ['left:' + c.x + 'px', 'top:' + c.y + 'px', 'width:' + c.w + 'px', 'height:' + c.h + 'px', 'z-index:' + ((c.z || 0) + 10)]
+      .concat(WBGen.ctlStyle(c, f.font).filter((x) => x.indexOf('display:none') < 0));
+    if (c.props.visible === false) s.push('outline:1px dotted #999');
+    if (c.props.visible === false && !(c.props.opacity < 100)) s.push('opacity:.45');
+    return s.join(';');
+  }
+
+  Ed.renderCanvas = function () {
+    const f = Ed.form;
+    const stage = Ed.el.stage;
+    stage.style.zoom = Ed.zoom;
+    const imgs = imagesMap();
+    const ctrls = f.controls.slice().sort((a, b) => (a.z || 0) - (b.z || 0));
+    const visual = ctrls.filter((c) => !C.TYPES[c.type].nonVisual);
+    const tray = ctrls.filter((c) => C.TYPES[c.type].nonVisual);
+    stage.innerHTML = `
+      <div class="wb-form${f.showTitleBar === false ? ' no-frame' : ''}" style="width:${f.width}px;${f.font && f.font !== 'Segoe UI' ? 'font-family:\'' + U.esc(f.font) + '\',sans-serif;' : ''}${f.fontSize && +f.fontSize !== 9 ? 'font-size:' + f.fontSize + 'pt;' : ''}${f.opacity < 100 ? 'opacity:' + f.opacity / 100 + ';' : ''}">
+        ${f.showTitleBar === false ? '' : '<div class="wb-titlebar" data-form="1"><span>' + U.esc(f.title || f.name) + '</span><i aria-hidden="true">&#8211;</i><i aria-hidden="true">&#9633;</i><i aria-hidden="true">&#10005;</i></div>'}
+        <div class="wb-client${Ed.grid ? ' grid-on' : ''}${Ed.placing ? ' placing' : ''}" style="height:${f.height}px;${f.backColor ? 'background-color:' + U.esc(f.backColor) + ';' : ''}"></div>
+      </div>
+      <div class="ed-tray"></div>`;
+    const client = $('.wb-client', stage);
+    visual.forEach((c) => {
+      let el;
+      try { el = U.el(C.html(c, { designer: true, images: imgs })); } catch (e) { el = U.el('<div class="wb-unknown"></div>'); }
+      if (!el) el = U.el('<div></div>');
+      el.removeAttribute('id');
+      el.dataset.id = c.id;
+      el.setAttribute('style', styleFor(c, f));
+      if (c.locked) el.classList.add('locked');
+      client.appendChild(el);
+    });
+    const trayEl = $('.ed-tray', stage);
+    tray.forEach((c) => {
+      const t = U.el('<button type="button" class="tray-item' + (Ed.sel.indexOf(c.id) >= 0 ? ' sel' : '') + '" data-id="' + c.id + '">' + icon(c.type, 16) + '<span></span></button>');
+      t.querySelector('span').textContent = c.name;
+      trayEl.appendChild(t);
+    });
+    if (!tray.length) trayEl.remove();
+    Ed.renderSelection();
+    bindCanvas(client, trayEl);
+  };
+
+  /* Selection boxes and handles, drawn on top */
+  Ed.renderSelection = function () {
+    const client = $('.wb-client', Ed.el.stage);
+    if (!client) return;
+    $$('.sel-box,.handle,.form-handle', client).forEach((x) => x.remove());
+    $$('.tray-item', Ed.el.stage).forEach((t) => t.classList.toggle('sel', Ed.sel.indexOf(t.dataset.id) >= 0));
+    const sel = Ed.selected().filter((c) => !C.TYPES[c.type].nonVisual);
+    sel.forEach((c, i) => {
+      const b = document.createElement('div');
+      b.className = 'sel-box' + (i ? ' secondary' : '');
+      b.style.cssText = 'left:' + c.x + 'px;top:' + c.y + 'px;width:' + c.w + 'px;height:' + c.h + 'px';
+      client.appendChild(b);
+    });
+    if (sel.length === 1 && !sel[0].locked) {
+      const c = sel[0];
+      const hs = { nw: [0, 0], n: [0.5, 0], ne: [1, 0], e: [1, 0.5], se: [1, 1], s: [0.5, 1], sw: [0, 1], w: [0, 0.5] };
+      const cur = { nw: 'nwse', se: 'nwse', ne: 'nesw', sw: 'nesw', n: 'ns', s: 'ns', e: 'ew', w: 'ew' };
+      Object.keys(hs).forEach((k) => {
+        const h = document.createElement('div');
+        h.className = 'handle';
+        h.dataset.h = k;
+        const hw = matchMedia('(pointer:coarse)').matches ? 16 : 9;
+        h.style.left = (c.x + hs[k][0] * c.w - hw / 2) + 'px';
+        h.style.top = (c.y + hs[k][1] * c.h - hw / 2) + 'px';
+        h.style.cursor = cur[k] + '-resize';
+        client.appendChild(h);
+      });
+    }
+    if (!sel.length) {
+      const fh = document.createElement('div');
+      fh.className = 'form-handle';
+      fh.title = 'Drag to resize the form';
+      client.appendChild(fh);
+    }
+  };
+
+  function updateEl(c) {
+    const el = $('.wb-client > [data-id="' + c.id + '"]', Ed.el.stage);
+    if (el) el.setAttribute('style', styleFor(c, Ed.form));
+  }
+
+  function pointIn(client, e) {
+    const r = client.getBoundingClientRect();
+    /* getBoundingClientRect is in screen pixels; offsetWidth is not scaled by CSS zoom */
+    const sx = (client.offsetWidth ? r.width / client.offsetWidth : Ed.zoom) || 1;
+    return { x: (e.clientX - r.left) / sx, y: (e.clientY - r.top) / sx };
+  }
+  Ed.pointIn = pointIn;
+  const snapV = (v, e) => (Ed.snap && !(e && e.altKey)) ? Math.round(v / GRID) * GRID : Math.round(v);
+
+  /* Controls fully inside a container move with it */
+  function childrenOf(cont) {
+    return Ed.form.controls.filter((c) => c !== cont && !C.TYPES[c.type].nonVisual && (c.z || 0) > (cont.z || 0) && c.x >= cont.x && c.y >= cont.y && c.x + c.w <= cont.x + cont.w && c.y + c.h <= cont.y + cont.h);
+  }
+
+  function bindCanvas(client, trayEl) {
+    client.onpointerdown = (e) => {
+      if (e.button !== 0) return;
+      const handle = e.target.closest('.handle');
+      if (handle) { e.preventDefault(); startResize(e, client, handle.dataset.h); return; }
+      if (e.target.closest('.form-handle')) { e.preventDefault(); startFormResize(e, client); return; }
+      if (Ed.placing) { e.preventDefault(); const pt = pointIn(client, e); Ed.addControl(Ed.placing, snapV(pt.x), snapV(pt.y)); Ed.placing = null; renderBar(); return; }
+      const ctlEl = e.target.closest('.wb-client > [data-id]');
+      if (ctlEl) { e.preventDefault(); startMove(e, client, ctlEl.dataset.id); return; }
+      e.preventDefault();
+      startMarquee(e, client);
+    };
+    client.ondblclick = (e) => {
+      const ctlEl = e.target.closest('.wb-client > [data-id]');
+      if (ctlEl) Ed.addHandler(ctlEl.dataset.id);
+    };
+    const tb = $('.wb-titlebar', Ed.el.stage);
+    if (tb) {
+      tb.onpointerdown = () => { Ed.sel = []; Ed.renderSelection(); Ed.renderRight(); Ed.renderStatus(); };
+      tb.ondblclick = () => Ed.addHandler(null);
+    }
+    if (trayEl) {
+      trayEl.onclick = (e) => {
+        const t = e.target.closest('[data-id]');
+        if (!t) return;
+        Ed.select([t.dataset.id], e.shiftKey || e.ctrlKey || e.metaKey);
+      };
+      trayEl.ondblclick = (e) => { const t = e.target.closest('[data-id]'); if (t) Ed.addHandler(t.dataset.id); };
+    }
+  }
+
+  Ed.select = function (ids, add) {
+    if (add) {
+      ids.forEach((id) => {
+        const i = Ed.sel.indexOf(id);
+        if (i >= 0) Ed.sel.splice(i, 1); else Ed.sel.unshift(id);
+      });
+    } else Ed.sel = ids.slice();
+    Ed.renderSelection();
+    Ed.renderRight();
+    Ed.renderStatus();
+    Ed.renderCodeSoon();
+  };
+
+  function track(e, onMove, onUp) {
+    const target = e.target;
+    try { target.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+    const move = (ev) => onMove(ev);
+    const up = (ev) => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+      onUp(ev);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+  }
+
+  function startMove(e, client, id) {
+    const add = e.shiftKey || e.ctrlKey || e.metaKey;
+    if (add) { Ed.select([id], true); return; }
+    if (Ed.sel.indexOf(id) < 0) Ed.select([id]);
+    else if (Ed.sel[0] !== id) { Ed.sel.splice(Ed.sel.indexOf(id), 1); Ed.sel.unshift(id); Ed.renderSelection(); Ed.renderRight(); }
+    const moving = Ed.selected().filter((c) => !c.locked);
+    if (!moving.length) return;
+    const extra = [];
+    moving.filter((c) => C.TYPES[c.type].container).forEach((cont) => childrenOf(cont).forEach((ch) => { if (moving.indexOf(ch) < 0 && extra.indexOf(ch) < 0) extra.push(ch); }));
+    const all = moving.concat(extra);
+    const start = all.map((c) => ({ c, x: c.x, y: c.y }));
+    const p0 = pointIn(client, e);
+    const prim = moving[0];
+    const px = prim.x, py = prim.y;
+    let moved = false;
+    const pushed = Store.checkpoint(Ed.form);
+    track(e, (ev) => {
+      const pt = pointIn(client, ev);
+      const dx0 = pt.x - p0.x, dy0 = pt.y - p0.y;
+      if (!moved && Math.abs(dx0) < 3 && Math.abs(dy0) < 3) return;
+      moved = true;
+      const nx = snapV(px + dx0, ev), ny = snapV(py + dy0, ev);
+      const dx = nx - px, dy = ny - py;
+      start.forEach((s) => { s.c.x = s.x + dx; s.c.y = s.y + dy; updateEl(s.c); });
+      Ed.renderSelection();
+      Ed.renderStatus();
+    }, () => {
+      if (!moved) { if (pushed) Store.dropCheckpoint(Ed.form); return; }
+      Store.save();
+      Ed.refresh();
+    });
+  }
+
+  function startResize(e, client, dir) {
+    const c = Ed.primary();
+    if (!c) return;
+    const s = { x: c.x, y: c.y, w: c.w, h: c.h };
+    const p0 = pointIn(client, e);
+    const pushed = Store.checkpoint(Ed.form);
+    let moved = false;
+    track(e, (ev) => {
+      const pt = pointIn(client, ev);
+      const dx = pt.x - p0.x, dy = pt.y - p0.y;
+      moved = true;
+      let x = s.x, y = s.y, w = s.w, h = s.h;
+      if (dir.indexOf('e') >= 0) w = snapV(s.x + s.w + dx, ev) - s.x;
+      if (dir.indexOf('s') >= 0) h = snapV(s.y + s.h + dy, ev) - s.y;
+      if (dir.indexOf('w') >= 0) { x = snapV(s.x + dx, ev); w = s.x + s.w - x; }
+      if (dir.indexOf('n') >= 0) { y = snapV(s.y + dy, ev); h = s.y + s.h - y; }
+      if (w < 8) { if (dir.indexOf('w') >= 0) x = s.x + s.w - 8; w = 8; }
+      if (h < 8) { if (dir.indexOf('n') >= 0) y = s.y + s.h - 8; h = 8; }
+      c.x = x; c.y = y; c.w = w; c.h = h;
+      updateEl(c);
+      Ed.renderSelection();
+      Ed.renderStatus();
+    }, () => {
+      if (!moved) { if (pushed) Store.dropCheckpoint(Ed.form); return; }
+      Store.save();
+      Ed.refresh();
+    });
+  }
+
+  function startFormResize(e, client) {
+    const f = Ed.form;
+    const s = { w: f.width, h: f.height };
+    const p0 = { x: e.clientX, y: e.clientY };
+    const pushed = Store.checkpoint(f);
+    let moved = false;
+    const form = client.parentElement;
+    track(e, (ev) => {
+      moved = true;
+      const z = (client.offsetWidth ? client.getBoundingClientRect().width / client.offsetWidth : Ed.zoom) || 1;
+      f.width = Math.max(120, snapV(s.w + (ev.clientX - p0.x) / z, ev));
+      f.height = Math.max(80, snapV(s.h + (ev.clientY - p0.y) / z, ev));
+      form.style.width = f.width + 'px';
+      client.style.height = f.height + 'px';
+      Ed.renderStatus();
+    }, () => {
+      if (!moved) { if (pushed) Store.dropCheckpoint(f); return; }
+      Store.save();
+      Ed.refresh();
+    });
+  }
+
+  function startMarquee(e, client) {
+    const p0 = pointIn(client, e);
+    const add = e.shiftKey || e.ctrlKey || e.metaKey;
+    const before = add ? Ed.sel.slice() : [];
+    let box = null;
+    track(e, (ev) => {
+      const pt = pointIn(client, ev);
+      const x = Math.min(p0.x, pt.x), y = Math.min(p0.y, pt.y), w = Math.abs(pt.x - p0.x), h = Math.abs(pt.y - p0.y);
+      if (!box && w + h < 4) return;
+      if (!box) { box = document.createElement('div'); box.className = 'marquee'; client.appendChild(box); }
+      box.style.cssText = 'left:' + x + 'px;top:' + y + 'px;width:' + w + 'px;height:' + h + 'px';
+      const hit = Ed.form.controls.filter((c) => !C.TYPES[c.type].nonVisual && c.x < x + w && c.x + c.w > x && c.y < y + h && c.y + c.h > y).map((c) => c.id);
+      Ed.sel = before.concat(hit.filter((id) => before.indexOf(id) < 0));
+      Ed.renderSelection();
+      if (box) client.appendChild(box);
+    }, () => {
+      if (box) box.remove();
+      if (!box && !add) Ed.sel = [];
+      Ed.renderSelection();
+      Ed.renderRight();
+      Ed.renderStatus();
+      Ed.renderCodeSoon();
+    });
+  }
+
+  /* ---------------- add / remove ---------------- */
+  Ed.addControl = function (type, x, y, props) {
+    const f = Ed.form;
+    let c;
+    Ed.change(() => {
+      c = C.create(type, x, y, f.controls.map((k) => k.name));
+      if (props) Object.assign(c.props, props);
+      const zs = f.controls.map((k) => k.z || 0);
+      c.z = C.TYPES[type].container ? (zs.length ? Math.min.apply(null, zs) - 1 : 0) : (zs.length ? Math.max.apply(null, zs) + 1 : 0);
+      if (C.TYPES[type].nonVisual) { c.x = 0; c.y = 0; }
+      c.x = U.clamp(c.x, 0, Math.max(0, f.width - 16));
+      c.y = U.clamp(c.y, 0, Math.max(0, f.height - 16));
+      f.controls.push(c);
+      Ed.sel = [c.id];
+    });
+    Ed.el.left.classList.remove('open');
+    return c;
+  };
+
+  Ed.deleteSelected = function () {
+    const ids = Ed.sel.slice();
+    if (!ids.length) return;
+    Ed.change(() => { Ed.form.controls = Ed.form.controls.filter((c) => ids.indexOf(c.id) < 0); Ed.sel = []; });
+    U.toast('Deleted ' + ids.length + ' control' + (ids.length > 1 ? 's' : '') + '. Ctrl+Z to undo.');
+  };
+
+  function uniqueName(base, taken) {
+    const m = base.match(/^(.*?)(\d*)$/);
+    const stem = m[1] || base;
+    let n = m[2] ? +m[2] : 1;
+    let name = base;
+    while (taken.indexOf(name) >= 0) name = stem + (++n);
+    return name;
+  }
+
+  Ed.pasteControls = function (list, offset) {
+    if (!list || !list.length) return;
+    const f = Ed.form;
+    Ed.change(() => {
+      const taken = f.controls.map((c) => c.name);
+      let z = f.controls.reduce((m, c) => Math.max(m, c.z || 0), 0);
+      const ids = [];
+      list.forEach((src) => {
+        if (!C.TYPES[src.type]) return;
+        const c = U.clone(src);
+        c.id = U.uid();
+        c.name = uniqueName(src.name, taken);
+        taken.push(c.name);
+        c.x = U.clamp(src.x + offset, 0, f.width - 8);
+        c.y = U.clamp(src.y + offset, 0, f.height - 8);
+        c.z = ++z;
+        c.events = {};
+        c.locked = false;
+        f.controls.push(c);
+        ids.push(c.id);
+      });
+      Ed.sel = ids;
+    });
+  };
+
+  Ed.copy = function (cut) {
+    const list = Ed.selected();
+    if (!list.length) return;
+    Ed.clipboard = U.clone(list);
+    Ed.pasteCount = 0;
+    const text = 'WEBBASIC:' + JSON.stringify(Ed.clipboard);
+    try { navigator.clipboard.writeText(text).catch(() => {}); } catch (e) { /* not allowed */ }
+    if (cut) { Ed.deleteSelected(); U.toast('Cut ' + list.length); } else U.toast('Copied ' + list.length);
+  };
+  Ed.paste = function (fromText) {
+    let list = Ed.clipboard;
+    if (fromText && fromText.indexOf('WEBBASIC:') === 0) { try { list = JSON.parse(fromText.slice(9)); } catch (e) { /* ignore */ } }
+    if (!list) return;
+    Ed.pasteCount++;
+    Ed.pasteControls(list, GRID * 2 * Ed.pasteCount);
+  };
+  Ed.duplicate = function () { const list = Ed.selected(); if (list.length) Ed.pasteControls(U.clone(list), GRID * 2); };
+
+  Ed.selectAll = function () { Ed.select(Ed.form.controls.map((c) => c.id)); };
+
+  Ed.nudge = function (dx, dy, resize) {
+    const list = Ed.selected().filter((c) => !c.locked);
+    if (!list.length) return;
+    Ed.change(() => list.forEach((c) => {
+      if (resize) { c.w = Math.max(8, c.w + dx); c.h = Math.max(8, c.h + dy); } else { c.x += dx; c.y += dy; }
+    }), { keepProps: false });
+  };
+
+  Ed.zOrder = function (how) {
+    const f = Ed.form;
+    const list = Ed.selected();
+    if (!list.length) return;
+    Ed.change(() => {
+      const sorted = f.controls.slice().sort((a, b) => (a.z || 0) - (b.z || 0));
+      list.forEach((c) => {
+        const i = sorted.indexOf(c);
+        sorted.splice(i, 1);
+        if (how === 'front') sorted.push(c);
+        else if (how === 'back') sorted.unshift(c);
+        else if (how === 'forward') sorted.splice(Math.min(sorted.length, i + 1), 0, c);
+        else sorted.splice(Math.max(0, i - 1), 0, c);
+      });
+      sorted.forEach((c, i) => { c.z = i; });
+    });
+  };
+
+  Ed.align = function (how) {
+    const list = Ed.selected().filter((c) => !C.TYPES[c.type].nonVisual);
+    if (!list.length) return;
+    const p = list[0];
+    const f = Ed.form;
+    Ed.change(() => list.forEach((c) => {
+      if (how === 'left') c.x = p.x;
+      if (how === 'right') c.x = p.x + p.w - c.w;
+      if (how === 'top') c.y = p.y;
+      if (how === 'bottom') c.y = p.y + p.h - c.h;
+      if (how === 'center') c.x = Math.round(p.x + p.w / 2 - c.w / 2);
+      if (how === 'middle') c.y = Math.round(p.y + p.h / 2 - c.h / 2);
+      if (how === 'width') c.w = p.w;
+      if (how === 'height') c.h = p.h;
+      if (how === 'size') { c.w = p.w; c.h = p.h; }
+      if (how === 'hcenter') c.x = Math.round(f.width / 2 - c.w / 2);
+    }));
+  };
+
+  /* ---------------- events / code ---------------- */
+  Ed.addHandler = function (id, evName) {
+    const f = Ed.form;
+    const c = id ? f.controls.find((k) => k.id === id) : null;
+    const events = c ? C.TYPES[c.type].events : C.FORM_EVENTS;
+    if (!events.length) { U.toast(c.type + ' has no events.'); return; }
+    const ev = evName || events[0];
+    const owner = c || f;
+    owner.events = owner.events || {};
+    let h = owner.events[ev];
+    Ed.change(() => {
+      if (!h) { h = (c ? c.name : 'Form') + '_' + ev; owner.events[ev] = h; }
+      const re = new RegExp('function\\s+' + h + '\\s*\\(');
+      if (!re.test(f.code || '')) {
+        const isAsync = /Click|Load/.test(ev);
+        f.code = (f.code ? f.code.replace(/\s*$/, '') + '\n\n' : '') + (isAsync ? 'async ' : '') + 'function ' + h + '(sender, e) {\n  \n}\n';
+      }
+    });
+    Ed.codeOpen = true; U.pref.set('codeOpen', true);
+    Ed.codeTab = 'js'; Ed.codeScope = 'form';
+    Ed.renderCode();
+    renderBar();
+    const ta = $('.ed-code textarea', Ed.root);
+    if (ta) {
+      const m = ta.value.search(new RegExp('function\\s+' + h + '\\s*\\('));
+      if (m >= 0) {
+        const pos = ta.value.indexOf('{', m) + 4;
+        ta.focus();
+        ta.setSelectionRange(pos, pos);
+        const line = ta.value.slice(0, pos).split('\n').length;
+        ta.scrollTop = Math.max(0, (line - 3) * 20);
+      }
+    }
+  };
+
+  /* ---------------- status ---------------- */
+  Ed.renderStatus = function () {
+    const c = Ed.primary();
+    const f = Ed.form;
+    const st = Ed.el.status;
+    const p = Store.project;
+    const db = { none: 'Browser only', supabase: 'Supabase', firebase: 'Firebase', mariadb: 'MariaDB', xampp: 'XAMPP MySQL' }[p.db.provider] || p.db.provider;
+    const sel = Ed.selected();
+    st.innerHTML = '';
+    const parts = c
+      ? [sel.length > 1 ? sel.length + ' selected' : c.name + ' (' + c.type + ')', 'X ' + c.x + '  Y ' + c.y, 'W ' + c.w + '  H ' + c.h]
+      : [f.name + ' (Form)', 'Width ' + f.width, 'Height ' + f.height];
+    parts.push((Ed.snap ? 'Snap ' + GRID + ' px' : 'Snap off') + ' · ' + Math.round(Ed.zoom * 100) + '%');
+    parts.push('Database: ' + db);
+    parts.forEach((t) => { const s = document.createElement('span'); s.textContent = t; st.appendChild(s); });
+  };
+
+  /* ---------------- keyboard ---------------- */
+  document.addEventListener('keydown', (e) => {
+    if (!Ed.active || !Ed.root || !document.body.contains(Ed.root)) return;
+    if (document.querySelector('.modal-back, .pv-back')) return;
+    const k = e.key;
+    const mod = e.ctrlKey || e.metaKey;
+    const typing = U.isTyping(e.target);
+    if (mod && !e.shiftKey && k.toLowerCase() === 's') { e.preventDefault(); Ed.saveLocal(); return; }
+    if (mod && e.shiftKey && k.toLowerCase() === 's') { e.preventDefault(); if (Store.project.repo) App.pushDialog(); else App.exportZip(); return; }
+    if (k === 'F5' || (mod && e.shiftKey && k.toLowerCase() === 'm')) { e.preventDefault(); Ed.preview(k === 'F5' ? null : 'phone'); return; }
+    if (k === 'F7' && !e.shiftKey) { e.preventDefault(); Ed.codeOpen = true; Ed.codeTab = 'js'; Ed.renderCode(); const ta = $('.ed-code textarea', Ed.root); if (ta) ta.focus(); return; }
+    if (k === 'F7' && e.shiftKey) { e.preventDefault(); if (document.activeElement) document.activeElement.blur(); Ed.el.canvas.focus(); return; }
+    if (k === 'F4') { e.preventDefault(); Ed.el.right.classList.add('open'); const i = $('.pgrid input, .pgrid select', Ed.el.right); if (i) i.focus(); return; }
+    if (mod && (k === '/' || k === '?')) { e.preventDefault(); Ed.showShortcuts(); return; }
+    if ((mod || e.altKey) && k.toLowerCase() === 'n' && !typing) { e.preventDefault(); Ed.newForm(); return; }
+    if (mod && k.toLowerCase() === 'o' && !typing) { e.preventDefault(); const s = $('#formPick'); if (s) s.focus(); return; }
+    if (typing) { if (k === 'Escape') e.target.blur(); return; }
+    if (mod && k.toLowerCase() === 'f') { e.preventDefault(); Ed.find(); return; }
+    if (mod && !e.shiftKey && k.toLowerCase() === 'z') { e.preventDefault(); Ed.undo(); return; }
+    if (mod && (k.toLowerCase() === 'y' || (e.shiftKey && k.toLowerCase() === 'z'))) { e.preventDefault(); Ed.redo(); return; }
+    if (mod && k.toLowerCase() === 'c') { e.preventDefault(); Ed.copy(false); return; }
+    if (mod && k.toLowerCase() === 'x') { e.preventDefault(); Ed.copy(true); return; }
+    if (mod && k.toLowerCase() === 'v') { if (Ed.clipboard) { e.preventDefault(); Ed.paste(); } return; }
+    if (mod && k.toLowerCase() === 'd') { e.preventDefault(); Ed.duplicate(); return; }
+    if (mod && k.toLowerCase() === 'a') { e.preventDefault(); Ed.selectAll(); return; }
+    if (mod && k.toLowerCase() === 'g') { e.preventDefault(); Ed.grid = !Ed.grid; U.pref.set('grid', Ed.grid); renderBar(); Ed.renderCanvas(); return; }
+    if (mod && (k === '=' || k === '+')) { e.preventDefault(); Ed.setZoom(Ed.zoom + 0.25); return; }
+    if (mod && k === '-') { e.preventDefault(); Ed.setZoom(Ed.zoom - 0.25); return; }
+    if (mod && k === '0') { e.preventDefault(); Ed.setZoom(1); return; }
+    if (mod && e.shiftKey && (k === ']' || k === '}')) { e.preventDefault(); Ed.zOrder('front'); return; }
+    if (mod && e.shiftKey && (k === '[' || k === '{')) { e.preventDefault(); Ed.zOrder('back'); return; }
+    if (mod && k === ']') { e.preventDefault(); Ed.zOrder('forward'); return; }
+    if (mod && k === '[') { e.preventDefault(); Ed.zOrder('backward'); return; }
+    if (k === 'Delete' || k === 'Backspace') { if (Ed.sel.length) { e.preventDefault(); Ed.deleteSelected(); } return; }
+    if (k === 'Escape') {
+      if (Ed.placing) { Ed.placing = null; renderBar(); Ed.renderCanvas(); Ed.renderLeft(); return; }
+      Ed.select([]); return;
+    }
+    if (k === 'Tab' && Ed.el.stage.contains(document.activeElement) || (k === 'Tab' && document.activeElement === Ed.el.canvas)) {
+      e.preventDefault();
+      const order = Ed.form.controls.slice().sort((a, b) => (a.y - b.y) || (a.x - b.x));
+      if (!order.length) return;
+      const i = order.findIndex((c) => c.id === Ed.sel[0]);
+      const n = e.shiftKey ? (i <= 0 ? order.length - 1 : i - 1) : (i + 1) % order.length;
+      Ed.select([order[n].id]);
+      return;
+    }
+    if ((k === 'Enter' || k === ' ') && e.target.closest && e.target.closest('button,a,select,summary')) return;
+    if (k === 'Enter' && Ed.sel.length === 1) { e.preventDefault(); Ed.addHandler(Ed.sel[0]); return; }
+    const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+    if (arrows[k] && Ed.sel.length) {
+      e.preventDefault();
+      const step = mod ? GRID : 1;
+      Ed.nudge(arrows[k][0] * step, arrows[k][1] * step, e.shiftKey);
+    }
+  });
+
+  document.addEventListener('paste', (e) => {
+    if (!Ed.active || U.isTyping(e.target) || document.querySelector('.modal-back')) return;
+    const t = e.clipboardData && e.clipboardData.getData('text');
+    if (t && t.indexOf('WEBBASIC:') === 0) { e.preventDefault(); Ed.paste(t); }
+  });
+
+  Ed.find = async function () {
+    const q = await U.prompt('Find a control', 'Name or text');
+    if (!q) return;
+    const s = q.toLowerCase();
+    const hits = Ed.form.controls.filter((c) => c.name.toLowerCase().indexOf(s) >= 0 || String(c.props.text || '').toLowerCase().indexOf(s) >= 0);
+    if (!hits.length) { U.toast('Nothing found for "' + q + '"'); return; }
+    Ed.select(hits.map((c) => c.id));
+    U.toast(hits.length + ' found');
+  };
+
+  Ed.SHORTCUTS = [
+    ['Edit', [['Copy', 'Ctrl+C'], ['Cut', 'Ctrl+X'], ['Paste', 'Ctrl+V'], ['Duplicate', 'Ctrl+D'], ['Undo', 'Ctrl+Z'], ['Redo', 'Ctrl+Y or Ctrl+Shift+Z'], ['Delete', 'Delete'], ['Write code for the control', 'Enter or double-click']]],
+    ['Select and move', [['Select all', 'Ctrl+A'], ['Add to selection', 'Shift+Click or Ctrl+Click'], ['Select many', 'Drag on an empty spot'], ['Select the form', 'Esc'], ['Next / previous control', 'Tab / Shift+Tab'], ['Move 1 px', 'Arrow keys'], ['Move 8 px', 'Ctrl+Arrow'], ['Resize', 'Shift+Arrow'], ['Move without snapping', 'Hold Alt while dragging'], ['Bring to front / send to back', 'Ctrl+Shift+] / Ctrl+Shift+['], ['Forward / backward one', 'Ctrl+] / Ctrl+['], ['Find a control', 'Ctrl+F']]],
+    ['View and run', [['Preview', 'F5'], ['Preview at phone size', 'Ctrl+Shift+M'], ['Code (JS)', 'F7'], ['Back to the designer', 'Shift+F7'], ['Properties', 'F4'], ['Grid on or off', 'Ctrl+G'], ['Zoom in / out / 100%', 'Ctrl+Plus / Ctrl+Minus / Ctrl+0']]],
+    ['Files', [['Save on this device', 'Ctrl+S'], ['Save to GitHub', 'Ctrl+Shift+S'], ['New form', 'Ctrl+N (installed app) or Alt+N'], ['Switch form', 'Ctrl+O'], ['Show shortcuts', 'Ctrl+/']]]
+  ];
+  Ed.showShortcuts = function () {
+    const html = Ed.SHORTCUTS.map((g) => '<h3 style="font-size:13px;margin:14px 0 4px;color:#5f5f5f">' + g[0] + '</h3>' +
+      g[1].map((r) => '<div class="row" style="justify-content:space-between;padding:4px 0;border-bottom:1px solid #f0f0f0"><span>' + U.esc(r[0]) + '</span><kbd>' + U.esc(r[1]) + '</kbd></div>').join('')).join('') +
+      '<p class="hint" style="margin-top:12px">On a Mac, Ctrl is Cmd. Shortcuts pause while you type in a box. Some, like Ctrl+N, only work in the installed app because the browser keeps them.</p>';
+    U.dialog({ title: 'Keyboard shortcuts', html, width: 520 });
+  };
+
+  /* ---------------- preview ---------------- */
+  Ed.preview = function (device) {
+    const p = Store.project, f = Ed.form;
+    const canLive = p.db.provider === 'supabase' || p.db.provider === 'firebase';
+    let live = false;
+    device = device || (window.innerWidth < 700 ? 'phone' : 'desktop');
+    const sizes = { desktop: '100%', tablet: '768px', phone: '390px' };
+    const back = U.el(`<div class="pv-back" role="dialog" aria-modal="true" aria-label="Preview">
+      <div class="pv-bar">
+        <span class="t">Preview: ${U.esc(f.title || f.name)}</span>
+        <div class="seg" role="group" aria-label="Screen size">
+          <button type="button" data-d="desktop">Desktop</button><button type="button" data-d="tablet">Tablet 768</button><button type="button" data-d="phone">Phone 390</button>
+        </div>
+        ${canLive ? '<label class="check" style="margin:0 8px"><input type="checkbox" id="pvLive"><span>Use my real database</span></label>' : '<span class="muted small" style="margin:0 8px">Saves go to a test store in the preview.</span>'}
+        <button type="button" class="btn" data-a="reload">Reload</button>
+        <button type="button" class="btn primary" data-a="close">Close</button>
+      </div>
+      <div class="pv-stage"><iframe class="pv-frame" title="Form preview" sandbox="allow-scripts allow-modals allow-forms allow-popups"></iframe></div>
+    </div>`);
+    const frame = $('iframe', back);
+    function load() { frame.srcdoc = WBGen.previewDoc(f, p, { live }); }
+    function setDevice(d) {
+      device = d;
+      frame.className = 'pv-frame ' + d;
+      frame.style.width = sizes[d];
+      frame.style.height = d === 'desktop' ? 'calc(100vh - 110px)' : d === 'tablet' ? 'min(1024px, calc(100vh - 110px))' : 'min(844px, calc(100vh - 110px))';
+      $$('[data-d]', back).forEach((b) => b.setAttribute('aria-pressed', b.dataset.d === d ? 'true' : 'false'));
+    }
+    function close() { document.removeEventListener('keydown', onKey, true); back.remove(); }
+    function onKey(e) { if (e.key === 'Escape' || e.key === 'F5') { e.preventDefault(); if (e.key === 'F5') load(); else close(); } }
+    back.addEventListener('click', (e) => {
+      const d = e.target.closest('[data-d]');
+      if (d) setDevice(d.dataset.d);
+      const a = e.target.closest('[data-a]');
+      if (a && a.dataset.a === 'close') close();
+      if (a && a.dataset.a === 'reload') load();
+    });
+    const lv = $('#pvLive', back);
+    if (lv) lv.onchange = () => { live = lv.checked; load(); };
+    document.addEventListener('keydown', onKey, true);
+    document.body.appendChild(back);
+    setDevice(device);
+    load();
+  };
+
+  /* ---------------- toolbox drag ---------------- */
+  Ed.bindTool = function (btn) {
+    const type = btn.dataset.type;
+    btn.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      const sx = e.clientX, sy = e.clientY;
+      let ghost = null;
+      track(e, (ev) => {
+        if (!ghost && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 6) return;
+        if (!ghost) { ghost = U.el('<div class="drag-ghost"></div>'); ghost.textContent = type; document.body.appendChild(ghost); Ed.el.left.classList.remove('open'); }
+        ghost.style.left = (ev.clientX + 8) + 'px';
+        ghost.style.top = (ev.clientY + 8) + 'px';
+      }, (ev) => {
+        if (!ghost) {
+          Ed.placing = Ed.placing === type ? null : type;
+          if (Ed.placing && window.innerWidth < 900) Ed.el.left.classList.remove('open');
+          renderBar(); Ed.renderCanvas(); Ed.renderLeft();
+          return;
+        }
+        ghost.remove();
+        const client = $('.wb-client', Ed.el.stage);
+        const r = client.getBoundingClientRect();
+        const over = document.elementFromPoint(ev.clientX, ev.clientY);
+        if (C.TYPES[type].nonVisual && over && Ed.el.canvas.contains(over)) { Ed.addControl(type, 0, 0); return; }
+        if (ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom) {
+          const pt = pointIn(client, ev);
+          Ed.addControl(type, snapV(pt.x, ev), snapV(pt.y, ev));
+        }
+      });
+    });
+    btn.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault();
+      const n = Ed.form.controls.length;
+      Ed.addControl(type, 16 + (n % 10) * GRID * 2, 16 + (n % 10) * GRID * 2);
+    });
+  };
+})();

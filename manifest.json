@@ -1,0 +1,15 @@
+{
+  "name": "WebBasic - Make it simple and easy",
+  "short_name": "WebBasic",
+  "description": "Drag and drop Windows Forms style designer for HTML, CSS, JavaScript and PHP.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f3f3f3",
+  "theme_color": "#0067c0",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

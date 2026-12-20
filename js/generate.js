@@ -1,0 +1,667 @@
+/* WebBasic - turns a project into real files: HTML, CSS, JS, PHP, config */
+(function () {
+  'use strict';
+  const C = window.WBControls;
+  const esc = U.esc;
+  const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+  const CDN = {
+    supabase: '<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>',
+    firebase: '<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>\n<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>'
+  };
+
+  function isPhpDb(p) { return p.db && (p.db.provider === 'mariadb' || p.db.provider === 'xampp'); }
+  function nativeMode(p) { return isPhpDb(p) && p.exportMode === 'php'; }
+  function folder(p) { let f = (p.formsFolder == null ? 'forms/' : p.formsFolder).trim().replace(/^\/+/, ''); if (f && !f.endsWith('/')) f += '/'; return f; }
+  function rel(p) { const f = folder(p); return f ? '../'.repeat(f.split('/').filter(Boolean).length) : ''; }
+  function sortedControls(form) { return form.controls.slice().sort((a, b) => (a.z || 0) - (b.z || 0)); }
+  function visualControls(form) { return sortedControls(form).filter((c) => !C.TYPES[c.type].nonVisual); }
+
+  /* ---------- tables and columns from DataField bindings ---------- */
+  function tables(p) {
+    const out = {};
+    const add = (t, col, kind) => {
+      if (!IDENT.test(t) || (col && !IDENT.test(col))) return;
+      out[t] = out[t] || { columns: {}, forms: [] };
+      if (col && col !== 'id' && !out[t].columns[col]) out[t].columns[col] = kind;
+    };
+    p.forms.forEach((f) => f.controls.forEach((c) => {
+      const df = (c.props.dataField || '').trim();
+      if (!df) return;
+      if (c.type === 'DataGridView') {
+        const t = df.split('.')[0];
+        add(t, null);
+        (c.props.columns || []).forEach((col) => add(t, String(col).trim(), 'text'));
+      } else if (df.indexOf('.') > 0) {
+        const parts = df.split('.');
+        const kind = c.type === 'CheckBox' ? 'bool' : c.type === 'NumericUpDown' ? 'number' : c.type === 'DateTimePicker' ? 'date' : c.type === 'TextBox' && c.props.multiline ? 'longtext' : 'text';
+        add(parts[0], parts[1], kind);
+      }
+      if (out[df.split('.')[0]] && out[df.split('.')[0]].forms.indexOf(f.name) < 0) out[df.split('.')[0]].forms.push(f.name);
+    }));
+    return out;
+  }
+
+  /* ---------- common.css ---------- */
+  function baseCss() {
+    return `/* common.css - made by WebBasic. Shared by every form. Edit "commonCss" in WebBasic to add your own. */
+.wb-page{margin:0;min-height:100vh;box-sizing:border-box;padding:24px;background:#e9e9e9;display:flex;align-items:flex-start;justify-content:center}
+.wb-form{position:relative;box-sizing:border-box;background:#f0f0f0;color:#000;border:1px solid #6e6e6e;box-shadow:0 8px 24px rgba(0,0,0,.18);font:9pt "Segoe UI",Tahoma,Arial,sans-serif;margin:0}
+.wb-form.no-frame{border:0;box-shadow:none}
+.wb-titlebar{height:30px;display:flex;align-items:center;padding-left:10px;background:#fff;border-bottom:1px solid #dcdcdc;user-select:none}
+.wb-titlebar span{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.wb-titlebar i{width:44px;height:30px;line-height:30px;text-align:center;font-style:normal}
+.wb-titlebar i:last-child:hover{background:#c42b1c;color:#fff}
+.wb-client{position:relative;overflow:hidden}
+.wb-client>*{position:absolute;box-sizing:border-box;margin:0;font:inherit;color:inherit}
+.wb-btn{background:#e1e1e1;border:1px solid #adadad;padding:0 6px;cursor:pointer;font:inherit;color:#000}
+.wb-btn:hover{background:#e5f1fb;border-color:#0078d7}
+.wb-btn:active{background:#cce4f7;border-color:#005499}
+.wb-btn:focus-visible,.wb-txt:focus,.wb-cbo:focus,.wb-lst:focus,.wb-date:focus,.wb-num:focus{outline:none;border-color:#0078d7;box-shadow:0 0 0 1px #0078d7}
+.wb-lbl{display:flex;align-items:center;white-space:nowrap;overflow:hidden}
+.wb-txt,.wb-cbo,.wb-lst,.wb-date,.wb-num{background:#fff;border:1px solid #7a7a7a;padding:2px 4px;font:inherit;color:#000;border-radius:0}
+textarea.wb-txt{resize:none}
+.wb-chk,.wb-rdo{display:flex;align-items:center;gap:5px;white-space:nowrap;cursor:default}
+.wb-chk input,.wb-rdo input{margin:0;width:13px;height:13px;accent-color:#0078d7}
+.wb-cbo{padding:1px 2px}
+.wb-lst{padding:0}
+.wb-link{color:#0066cc;display:flex;align-items:center}
+.wb-pic{display:block;background:transparent}
+.wb-pic.fit-normal{object-fit:none;object-position:0 0}.wb-pic.fit-stretch{object-fit:fill}.wb-pic.fit-zoom{object-fit:contain}.wb-pic.fit-center{object-fit:none}.wb-pic.fit-cover{object-fit:cover}
+.wb-pic-empty{border:1px dashed #a0a0a0;display:flex;align-items:center;justify-content:center;color:#6e6e6e;background:#fafafa}
+.wb-prog{accent-color:#06b025}
+.wb-html{overflow:auto}
+.wb-grp{border:1px solid #c8c8c8;padding:0;min-width:0}
+.wb-grp legend{margin-left:6px;padding:0 3px}
+.wb-pnl{border:1px solid #a0a0a0}.wb-pnl.no-border{border:0}
+.wb-grid{background:#fff;border:1px solid #7a7a7a;overflow:auto}
+.wb-grid table{border-collapse:collapse;width:100%}
+.wb-grid th{position:sticky;top:0;background:#f5f5f5;border:1px solid #d0d0d0;font-weight:normal;text-align:left;padding:3px 6px;white-space:nowrap}
+.wb-grid td{border:1px solid #e5e5e5;padding:3px 6px;white-space:nowrap}
+.wb-grid tbody tr:hover td{background:#e5f3ff}
+.wb-grid tr.wb-sel td{background:#cce8ff}
+.wb-disabled,[disabled]{opacity:.55}
+.wb-msg{position:absolute;left:12px;right:12px;bottom:8px;padding:6px 10px;background:#dff6dd;border:1px solid #9fd89f;color:#0f5f0f}
+.wb-mb-back{position:fixed;inset:0;background:rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px}
+.wb-mb{background:#fff;border:1px solid #6e6e6e;box-shadow:0 12px 32px rgba(0,0,0,.3);min-width:260px;max-width:440px;font:9pt "Segoe UI",Tahoma,Arial,sans-serif;color:#000}
+.wb-mb-title{padding:8px 12px;border-bottom:1px solid #dcdcdc}
+.wb-mb-text{padding:18px 16px;white-space:pre-wrap;word-break:break-word}
+.wb-mb-buttons{display:flex;justify-content:flex-end;gap:8px;padding:10px 12px;background:#f0f0f0}
+.wb-mb-buttons .wb-btn{min-width:75px;height:26px}
+@media (max-width:600px){
+  .wb-page{padding:0;display:block;background:#f0f0f0}
+  .wb-form{width:auto!important;border:0;box-shadow:none;font-size:16px}
+  .wb-titlebar i{display:none}
+  .wb-client{display:flex;flex-direction:column;gap:10px;padding:16px;height:auto!important;overflow:visible}
+  .wb-client>*{position:static!important;width:100%!important;height:auto!important;min-height:44px}
+  .wb-lbl{min-height:0!important;white-space:normal;margin-bottom:-6px;font-weight:600}
+  .wb-grp,.wb-pnl{min-height:0!important;border:0;border-top:1px solid #c8c8c8;padding-top:6px}
+  .wb-lst{min-height:120px!important}.wb-grid{min-height:160px!important;max-height:60vh}
+  .wb-pic{min-height:160px!important}
+  .wb-txt,.wb-cbo,.wb-lst,.wb-date,.wb-num{font-size:16px}
+  .wb-msg{position:static}
+}
+`;
+  }
+
+  function fontCss(c, formFont) {
+    const p = c.props;
+    const out = [];
+    if (p.font && p.font !== formFont) out.push('font-family:"' + p.font.replace(/"/g, '') + '",sans-serif');
+    if (p.fontSize && +p.fontSize !== 9) out.push('font-size:' + (+p.fontSize) + 'pt');
+    if (p.bold) out.push('font-weight:bold');
+    if (p.italic) out.push('font-style:italic');
+    if (p.foreColor) out.push('color:' + p.foreColor);
+    if (p.backColor) out.push('background-color:' + p.backColor);
+    if (p.opacity != null && +p.opacity < 100) out.push('opacity:' + (Math.round(+p.opacity) / 100));
+    if (c.type === 'Label' && p.textAlign && p.textAlign !== 'left') out.push('justify-content:' + (p.textAlign === 'center' ? 'center' : 'flex-end'));
+    if (p.visible === false) out.push('display:none');
+    return out;
+  }
+
+  /* Phone order: controls on the same line (a label and its box) stay together, left to right.
+     Containers sort by their top edge so they come before what is inside them. */
+  function phoneOrder(list) {
+    const key = (c) => (C.TYPES[c.type].container ? c.y : c.y + c.h / 2);
+    const byKey = list.slice().sort((a, b) => key(a) - key(b));
+    const rows = [];
+    byKey.forEach((c) => {
+      const k = key(c);
+      const row = rows[rows.length - 1];
+      if (row && !C.TYPES[c.type].container && !row.container && Math.abs(k - row.k) <= 12) row.items.push(c);
+      else rows.push({ k, items: [c], container: !!C.TYPES[c.type].container });
+    });
+    return rows.reduce((out, r) => out.concat(r.items.sort((a, b) => a.x - b.x)), []);
+  }
+
+  /* ---------- per-form CSS ---------- */
+  function formCss(f) {
+    const sel = '#' + f.name;
+    const lines = [
+      '/* ' + f.name + '.css - made by WebBasic */',
+      '/* ===== GENERATED: rewritten by WebBasic on every save. Positions and styles from the designer. ===== */',
+      sel + '{width:' + f.width + 'px;' + (f.font && f.font !== 'Segoe UI' ? 'font-family:"' + f.font + '",sans-serif;' : '') + (f.fontSize && +f.fontSize !== 9 ? 'font-size:' + f.fontSize + 'pt;' : '') + (f.opacity && +f.opacity < 100 ? 'opacity:' + (f.opacity / 100) + ';' : '') + '}',
+      sel + ' .wb-client{height:' + f.height + 'px;' + (f.backColor ? 'background-color:' + f.backColor + ';' : '') + '}'
+    ];
+    const vis = visualControls(f);
+    vis.forEach((c, i) => {
+      const s = ['left:' + c.x + 'px', 'top:' + c.y + 'px', 'width:' + c.w + 'px', 'height:' + c.h + 'px', 'z-index:' + (i + 1)].concat(fontCss(c, f.font));
+      lines.push(sel + ' #' + c.name + '{' + s.join(';') + '}');
+    });
+    const order = phoneOrder(vis);
+    lines.push('', '/* Phone: controls stack top to bottom, left to right */', '@media (max-width:600px){');
+    order.forEach((c, i) => lines.push('  ' + sel + ' #' + c.name + '{order:' + (i + 1) + '}'));
+    lines.push('}', '', '/* ===== YOUR CSS: kept exactly as you write it ===== */', f.customCss || '');
+    return lines.join('\n') + '\n';
+  }
+
+  function bodyControls(f, p, opts) {
+    return visualControls(f).map((c) => '    ' + C.html(c, Object.assign({ images: opts.images }, opts.ctlOpts || {}, opts.gridPhp && c.type === 'DataGridView' ? { gridPhp: opts.gridPhp[c.name] } : {}))).join('\n');
+  }
+
+  function titleBar(f) {
+    return f.showTitleBar === false ? '' : '  <div class="wb-titlebar"><span>' + esc(f.title || f.name) + '</span><i aria-hidden="true">&#8211;</i><i aria-hidden="true">&#9633;</i><i aria-hidden="true">&#10005;</i></div>\n';
+  }
+
+  function imageMap(p, prefix) {
+    const m = {};
+    (p.images || []).forEach((img) => { m[img.name] = prefix == null ? img.dataUrl : prefix + 'images/' + img.name; });
+    return m;
+  }
+
+  /* ---------- per-form HTML (JS + API mode) ---------- */
+  function formHtml(f, p) {
+    const r = rel(p);
+    const prov = p.db && p.db.provider;
+    const cdn = prov === 'supabase' ? CDN.supabase + '\n' : prov === 'firebase' ? CDN.firebase + '\n' : '';
+    return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(f.title || f.name)}</title>
+<link rel="stylesheet" href="${r}common.css">
+<link rel="stylesheet" href="${esc(f.name)}.css">
+${cdn}<script src="${r}config/config.js"></script>
+<script src="${r}common.js" defer></script>
+<script src="${esc(f.name)}.js" defer></script>
+</head>
+<body class="wb-page">
+<!-- ===== YOUR HTML (top): kept exactly as you write it ===== -->
+${f.customHtml || ''}
+<!-- ===== GENERATED: rewritten by WebBasic on every save ===== -->
+<div id="${esc(f.name)}" class="wb-form${f.showTitleBar === false ? ' no-frame' : ''}">
+${titleBar(f)}  <div class="wb-client">
+${bodyControls(f, p, { images: imageMap(p, r) })}
+  </div>
+</div>
+</body>
+</html>
+`;
+  }
+
+  /* ---------- per-form JS ---------- */
+  function formJs(f) {
+    const vis = sortedControls(f);
+    const decl = vis.map((c) => C.TYPES[c.type].nonVisual
+      ? '  var ' + c.name + ' = Form.timer(\'' + c.name + '\', ' + (+c.props.interval || 1000) + ', ' + (!!c.props.enabledAtStart) + ');'
+      : '  var ' + c.name + ' = Form.ctl(\'' + c.name + '\');').join('\n');
+    const wiring = [];
+    vis.forEach((c) => {
+      Object.keys(c.events || {}).forEach((ev) => {
+        const h = c.events[ev];
+        if (!h || !IDENT.test(h)) return;
+        wiring.push('  WB.wire(' + c.name + ', \'' + ev + '\', typeof ' + h + ' === \'function\' ? ' + h + ' : null, \'' + (C.DOM_EVENT[ev] || ev.toLowerCase()) + '\');');
+      });
+    });
+    const loads = vis.filter((c) => c.type === 'DataGridView' && c.props.autoLoad && c.props.dataField && IDENT.test(c.props.dataField.split('.')[0]))
+      .map((c) => '    ' + c.name + '.dataSource = await data.list(\'' + c.props.dataField.split('.')[0] + '\');');
+    const loadH = (f.events && f.events.Load && IDENT.test(f.events.Load)) ? f.events.Load : null;
+    const ready = [];
+    if (loads.length || loadH) {
+      ready.push('  WB.ready(async function () {');
+      loads.forEach((l) => ready.push(l));
+      if (loadH) ready.push('    if (typeof ' + loadH + ' === \'function\') await ' + loadH + '(Form, {});');
+      ready.push('  });');
+    }
+    return `/* ${f.name}.js - made by WebBasic */
+/* ===== GENERATED: rewritten by WebBasic on every save ===== */
+(function () {
+  'use strict';
+  var Form = WB.form('${f.name}');
+${decl}
+
+  /* ===== YOUR CODE: kept exactly as you write it ===== */
+${indent(f.code || '', '  ')}
+
+  /* ===== EVENT WIRING (generated) ===== */
+${wiring.join('\n')}
+${ready.join('\n')}
+})();
+`;
+  }
+  function indent(s, pad) { return s.split('\n').map((l) => (l.trim() ? pad + l : l)).join('\n'); }
+
+  /* ---------- native PHP page ---------- */
+  function formPhp(f, p) {
+    const r = rel(p);
+    const binds = f.controls.filter((c) => c.type !== 'DataGridView' && /^[A-Za-z_]\w*\.[A-Za-z_]\w*$/.test(c.props.dataField || ''));
+    const table = binds.length ? binds[0].props.dataField.split('.')[0] : '';
+    const cols = []; const bools = [];
+    binds.filter((c) => c.props.dataField.split('.')[0] === table).forEach((c) => {
+      const col = c.props.dataField.split('.')[1];
+      if (col === 'id') return;
+      if (cols.indexOf(col) < 0) cols.push(col);
+      if (c.type === 'CheckBox' && bools.indexOf(col) < 0) bools.push(col);
+    });
+    const grids = f.controls.filter((c) => c.type === 'DataGridView' && IDENT.test((c.props.dataField || '').split('.')[0] || ''));
+    const gridPhp = {};
+    grids.forEach((g) => {
+      const gc = (g.props.columns || []).filter((x) => IDENT.test(x));
+      gridPhp[g.name] = '<?php foreach ($grid_' + g.name + ' as $r): ?><tr onclick="location.href=\'?id=<?= (int)($r[\'id\'] ?? 0) ?>\'">' + gc.map((x) => '<td><?= h($r[\'' + x + '\'] ?? \'\') ?></td>').join('') + '</tr><?php endforeach; ?>';
+    });
+    const q = (s) => '`' + s + '`';
+    const php = [];
+    php.push('<?php');
+    php.push('/* ' + f.name + '.php - made by WebBasic (native PHP mode). Runs on XAMPP or any PHP host. */');
+    php.push('/* ===== GENERATED: rewritten by WebBasic on every save ===== */');
+    php.push("require __DIR__ . '/" + r + "api/db.php';");
+    php.push('session_start();');
+    php.push("if (empty($_SESSION['csrf'])) { $_SESSION['csrf'] = bin2hex(random_bytes(16)); }");
+    php.push("function h($v) { return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8'); }");
+    php.push("$msg = '';");
+    php.push('$row = [];');
+    if (table && cols.length) {
+      php.push("$cols = ['" + cols.join("', '") + "'];");
+      php.push("$boolCols = [" + bools.map((b) => "'" + b + "'").join(', ') + '];');
+      php.push("if ($_SERVER['REQUEST_METHOD'] === 'POST') {");
+      php.push("  if (!hash_equals($_SESSION['csrf'], $_POST['csrf'] ?? '')) { http_response_code(400); exit('Invalid request. Reload the page and try again.'); }");
+      php.push('  $vals = [];');
+      php.push("  foreach ($cols as $c) { $vals[$c] = in_array($c, $boolCols, true) ? (isset($_POST[$c]) ? 1 : 0) : ($_POST[$c] ?? null); }");
+      php.push("  $id = (isset($_POST['id']) && $_POST['id'] !== '') ? (int)$_POST['id'] : null;");
+      php.push('  try {');
+      php.push('    if ($id) {');
+      php.push("      $set = implode(', ', array_map(fn($c) => \"`$c` = ?\", $cols));");
+      php.push("      $st = $pdo->prepare(\"UPDATE " + q(table) + " SET $set WHERE id = ?\");");
+      php.push('      $st->execute([...array_values($vals), $id]);');
+      php.push('    } else {');
+      php.push("      $st = $pdo->prepare('INSERT INTO " + q(table) + ' (' + cols.map(q).join(', ') + ') VALUES (' + cols.map(() => '?').join(', ') + ")');");
+      php.push('      $st->execute(array_values($vals));');
+      php.push('      $id = (int)$pdo->lastInsertId();');
+      php.push('    }');
+      php.push("    $msg = 'Saved.';");
+      php.push("    $row = $vals + ['id' => $id];");
+      php.push('  } catch (PDOException $e) {');
+      php.push("    $msg = 'Could not save. Check the database table and .env.';");
+      php.push('    $row = $vals;');
+      php.push('  }');
+      php.push("} elseif (isset($_GET['id'])) {");
+      php.push("  $st = $pdo->prepare('SELECT * FROM " + q(table) + " WHERE id = ?');");
+      php.push("  $st->execute([(int)$_GET['id']]);");
+      php.push('  $row = $st->fetch() ?: [];');
+      php.push('}');
+    }
+    grids.forEach((g) => {
+      const t = g.props.dataField.split('.')[0];
+      php.push('$grid_' + g.name + " = $pdo->query('SELECT * FROM " + q(t) + " ORDER BY id DESC LIMIT 200')->fetchAll();");
+    });
+    php.push('');
+    php.push('/* ===== YOUR PHP: kept exactly as you write it ===== */');
+    php.push(f.phpCode || '');
+    php.push('?>');
+    const head = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(f.title || f.name)}</title>
+<link rel="stylesheet" href="${r}common.css">
+<link rel="stylesheet" href="${esc(f.name)}.css">
+<script>window.WB_CONFIG = { provider: 'php', apiBase: '${r}api' };</script>
+<script src="${r}common.js" defer></script>
+<script src="${esc(f.name)}.js" defer></script>
+</head>
+<body class="wb-page">
+<!-- ===== YOUR HTML (top) ===== -->
+${f.customHtml || ''}
+<form id="${esc(f.name)}" class="wb-form${f.showTitleBar === false ? ' no-frame' : ''}" method="post" action="">
+  <input type="hidden" name="csrf" value="<?= h($_SESSION['csrf']) ?>">
+  <input type="hidden" name="id" value="<?= h($row['id'] ?? '') ?>">
+${titleBar(f)}  <div class="wb-client">
+${bodyControls(f, p, { images: imageMap(p, r), ctlOpts: { native: true }, gridPhp })}
+<?php if ($msg): ?>    <div class="wb-msg" role="status"><?= h($msg) ?></div>
+<?php endif; ?>  </div>
+</form>
+</body>
+</html>
+`;
+    return php.join('\n') + '\n' + head;
+  }
+
+  /* ---------- database / config files ---------- */
+  function configJs(p) {
+    const d = p.db || {};
+    const r = rel(p);
+    let cfg;
+    if (d.provider === 'supabase') cfg = { provider: 'supabase', supabaseUrl: d.supabaseUrl || 'https://YOUR-PROJECT.supabase.co', supabaseKey: d.supabaseKey || 'YOUR-PUBLISHABLE-KEY' };
+    else if (d.provider === 'firebase') cfg = { provider: 'firebase', firebase: Object.assign({ apiKey: 'YOUR-API-KEY', authDomain: 'your-app.firebaseapp.com', projectId: 'your-app', storageBucket: 'your-app.appspot.com', appId: 'YOUR-APP-ID' }, d.firebase || {}) };
+    else if (isPhpDb(p)) cfg = { provider: 'php', apiBase: r + 'api' };
+    else cfg = { provider: 'local' };
+    const note = d.provider === 'supabase'
+      ? '/* Safe in the browser: the publishable (anon) key only works with Row Level Security turned on.\n   NEVER put the service_role key here. */\n'
+      : d.provider === 'firebase'
+        ? '/* Safe in the browser: Firestore security rules decide who can read and write (see firestore.rules). */\n'
+        : isPhpDb(p) ? '/* The database password is NOT here. It lives in .env on the server and only PHP reads it. */\n'
+          : '/* No database chosen: forms save into this browser only (handy for testing). */\n';
+    return '/* config/config.js - made by WebBasic */\n' + note + 'window.WB_CONFIG = ' + JSON.stringify(cfg, null, 2) + ';\n';
+  }
+
+  function envFile(p, example) {
+    const m = (p.db && p.db.mysql) || {};
+    const xampp = p.db.provider === 'xampp';
+    return [
+      example ? '# .env.example - copy this file to .env and fill in your values. Safe to commit.' : '# .env - made by WebBasic. Keep this file on the server. It is in .gitignore so it never goes to GitHub.',
+      'DB_HOST=' + (example ? 'localhost' : (m.host || (xampp ? 'localhost' : 'localhost'))),
+      'DB_PORT=' + (m.port || '3306'),
+      'DB_NAME=' + (example ? 'your_database' : (m.name || 'webbasic')),
+      'DB_USER=' + (example ? 'your_user' : (m.user || (xampp ? 'root' : ''))),
+      'DB_PASS=' + (example ? 'your_password' : ''),
+      example ? '' : (xampp ? '# XAMPP default: user root with an empty password.' : '# Type the password above on your server.'),
+      'APP_ENV=' + (xampp ? 'local' : 'production'),
+      ''
+    ].join('\n');
+  }
+
+  function dbPhp() {
+    return `<?php
+/* api/db.php - made by WebBasic. Connects to MySQL / MariaDB with the values in .env */
+$envFile = __DIR__ . '/../.env';
+if (!is_file($envFile)) {
+  http_response_code(500);
+  exit('WebBasic: the .env file is missing. Copy .env.example to .env and fill in your database settings.');
+}
+$env = parse_ini_file($envFile, false, INI_SCANNER_RAW) ?: [];
+$dsn = sprintf('mysql:host=%s;port=%s;dbname=%s;charset=utf8mb4',
+  $env['DB_HOST'] ?? 'localhost', $env['DB_PORT'] ?? '3306', $env['DB_NAME'] ?? '');
+try {
+  $pdo = new PDO($dsn, $env['DB_USER'] ?? 'root', $env['DB_PASS'] ?? '', [
+    PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+    PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+    PDO::ATTR_EMULATE_PREPARES => false,
+  ]);
+} catch (PDOException $e) {
+  http_response_code(500);
+  exit('WebBasic: could not connect to the database. Check the values in .env and that MySQL is running.');
+}
+`;
+  }
+
+  function crudPhp(p) {
+    const t = tables(p);
+    const allowed = Object.keys(t).map((name) => "  '" + name + "' => [" + Object.keys(t[name].columns).map((c) => "'" + c + "'").join(', ') + '],').join('\n');
+    return `<?php
+/* api/crud.php - made by WebBasic. A small JSON API used by the forms (JS + API mode).
+   Only the tables and columns listed below can be touched. Every query uses prepared statements. */
+header('Content-Type: application/json; charset=utf-8');
+require __DIR__ . '/db.php';
+
+$allowed = [
+${allowed}
+];
+
+function out($data, $code = 200) { http_response_code($code); echo json_encode($data); exit; }
+
+$table = $_GET['table'] ?? '';
+if (!isset($allowed[$table])) out(['ok' => false, 'error' => 'Unknown table'], 400);
+$cols = $allowed[$table];
+$id = isset($_GET['id']) ? (int)$_GET['id'] : null;
+$method = $_SERVER['REQUEST_METHOD'];
+$in = json_decode(file_get_contents('php://input'), true) ?: [];
+$vals = array_intersect_key($in, array_flip($cols));
+foreach ($vals as $k => $v) { if (is_bool($v)) $vals[$k] = $v ? 1 : 0; }
+
+try {
+  if ($method === 'GET' && $id) {
+    $st = $pdo->prepare("SELECT * FROM \`$table\` WHERE id = ?");
+    $st->execute([$id]);
+    out($st->fetch() ?: null);
+  }
+  if ($method === 'GET') {
+    out($pdo->query("SELECT * FROM \`$table\` ORDER BY id DESC LIMIT 500")->fetchAll());
+  }
+  if ($method === 'POST') {
+    if (!$vals) out(['ok' => false, 'error' => 'Nothing to save'], 400);
+    $names = implode(', ', array_map(fn($c) => "\`$c\`", array_keys($vals)));
+    $marks = implode(', ', array_fill(0, count($vals), '?'));
+    $st = $pdo->prepare("INSERT INTO \`$table\` ($names) VALUES ($marks)");
+    $st->execute(array_values($vals));
+    out(['ok' => true, 'id' => (int)$pdo->lastInsertId()]);
+  }
+  if ($method === 'PUT' && $id) {
+    if (!$vals) out(['ok' => false, 'error' => 'Nothing to save'], 400);
+    $set = implode(', ', array_map(fn($c) => "\`$c\` = ?", array_keys($vals)));
+    $st = $pdo->prepare("UPDATE \`$table\` SET $set WHERE id = ?");
+    $st->execute([...array_values($vals), $id]);
+    out(['ok' => true]);
+  }
+  if ($method === 'DELETE' && $id) {
+    $st = $pdo->prepare("DELETE FROM \`$table\` WHERE id = ?");
+    $st->execute([$id]);
+    out(['ok' => true]);
+  }
+  out(['ok' => false, 'error' => 'Method not allowed'], 405);
+} catch (PDOException $e) {
+  out(['ok' => false, 'error' => 'Database error. Check that the table exists (see schema.sql).'], 500);
+}
+`;
+  }
+
+  function mysqlType(kind) { return kind === 'bool' ? 'TINYINT(1) NOT NULL DEFAULT 0' : kind === 'number' ? 'DECIMAL(12,2) NULL' : kind === 'date' ? 'DATE NULL' : kind === 'longtext' ? 'TEXT NULL' : 'VARCHAR(255) NULL'; }
+  function pgType(kind) { return kind === 'bool' ? 'boolean not null default false' : kind === 'number' ? 'numeric' : kind === 'date' ? 'date' : 'text'; }
+
+  function schemaMysql(p) {
+    const t = tables(p);
+    const names = Object.keys(t);
+    if (!names.length) return '-- schema.sql - made by WebBasic\n-- No tables yet. Set DataField on a control (for example customers.name) and save again.\n';
+    return '-- schema.sql - made by WebBasic. Run it once in phpMyAdmin (XAMPP) or your MariaDB/MySQL client.\n' + names.map((n) => {
+      const cols = Object.keys(t[n].columns).map((c) => '  `' + c + '` ' + mysqlType(t[n].columns[c]) + ',');
+      return 'CREATE TABLE IF NOT EXISTS `' + n + '` (\n  `id` INT AUTO_INCREMENT PRIMARY KEY,\n' + cols.join('\n') + (cols.length ? '\n' : '') + '  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;\n';
+    }).join('\n');
+  }
+
+  function schemaSupabase(p) {
+    const t = tables(p);
+    const names = Object.keys(t);
+    if (!names.length) return '-- schema-supabase.sql - made by WebBasic\n-- No tables yet. Set DataField on a control (for example customers.name) and save again.\n';
+    return '-- schema-supabase.sql - made by WebBasic. Paste into Supabase > SQL Editor and run once.\n-- Row Level Security is turned ON. The sample policies below let anyone read and add rows:\n-- change them before real use (for example, only signed-in users).\n' + names.map((n) => {
+      const cols = Object.keys(t[n].columns).map((c) => '  ' + c + ' ' + pgType(t[n].columns[c]) + ',');
+      return 'create table if not exists public.' + n + ' (\n  id bigint generated always as identity primary key,\n' + cols.join('\n') + (cols.length ? '\n' : '') + '  created_at timestamptz default now()\n);\nalter table public.' + n + ' enable row level security;\n' +
+        'create policy "' + n + ' read" on public.' + n + ' for select using (true);\n' +
+        'create policy "' + n + ' insert" on public.' + n + ' for insert with check (true);\n';
+    }).join('\n');
+  }
+
+  function firestoreRules(p) {
+    const names = Object.keys(tables(p));
+    return `rules_version = '2';
+// firestore.rules - made by WebBasic. Paste into Firebase console > Firestore > Rules.
+// These sample rules let signed-in users read and write the form collections. Adjust before real use.
+service cloud.firestore {
+  match /databases/{database}/documents {
+${names.map((n) => '    match /' + n + '/{doc} {\n      allow read, write: if request.auth != null;\n    }').join('\n') || '    // No collections yet.'}
+  }
+}
+`;
+  }
+
+  function htaccess() {
+    return `# .htaccess - made by WebBasic (Apache / XAMPP)
+# Never serve the .env file or the project file.
+<FilesMatch "^(\\.env.*|webbasic\\.json|schema.*\\.sql)$">
+  Require all denied
+</FilesMatch>
+Options -Indexes
+`;
+  }
+
+  function gitignore() {
+    return '# .gitignore - made by WebBasic\n.env\n.env.local\n*.log\n.DS_Store\nThumbs.db\n';
+  }
+
+  function projectIndex(p) {
+    const ext = nativeMode(p) ? '.php' : '.html';
+    const list = p.forms.map((f) => '    <li><a href="' + esc(folder(p) + f.name + ext) + '">' + esc(f.title || f.name) + '</a></li>').join('\n');
+    return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(p.name)}</title>
+${p.pwa ? '<link rel="manifest" href="manifest.webmanifest">\n<meta name="theme-color" content="#0067c0">\n' : ''}<style>
+body{margin:0;font:16px/1.5 "Segoe UI",system-ui,sans-serif;background:#f3f3f3;color:#1b1b1b}
+main{max-width:720px;margin:0 auto;padding:40px 20px}
+h1{font-size:32px;margin:0 0 8px}
+ul{list-style:none;padding:0;display:grid;gap:10px}
+a{display:block;padding:14px 16px;background:#fff;border:1px solid #e0e0e0;border-radius:8px;color:#0067c0;text-decoration:none;font-weight:600}
+a:hover{border-color:#0067c0}
+p{color:#5f5f5f}
+</style>
+</head>
+<body>
+<main>
+  <h1>${esc(p.name)}</h1>
+  <p>Forms made with WebBasic.</p>
+  <ul>
+${list}
+  </ul>
+</main>
+${p.pwa ? "<script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');</script>\n" : ''}</body>
+</html>
+`;
+  }
+
+  function projectManifest(p) {
+    return JSON.stringify({ name: p.name, short_name: p.name.slice(0, 12), start_url: './', display: 'standalone', background_color: '#f3f3f3', theme_color: '#0067c0' }, null, 2) + '\n';
+  }
+
+  function projectSw(p, outFiles) {
+    const paths = outFiles.map((x) => x.path);
+    const version = U.hash(outFiles.map((x) => x.path + ':' + x.content.length + ':' + U.hash(x.content.slice(0, 20000))).join('|'));
+    const list = paths.filter((x) => !/\.php$|^api\/|^\.|\.sql$|webbasic\.json|firestore\.rules|README/.test(x));
+    return `/* sw.js - made by WebBasic. Lets the forms open offline. */
+const CACHE = 'wb-${version}';
+const FILES = ${JSON.stringify(['./'].concat(list), null, 2)};
+self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())));
+self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
+self.addEventListener('fetch', (e) => {
+  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
+  e.respondWith(caches.match(e.request).then((r) => r || fetch(e.request)));
+});
+`;
+  }
+
+  function projectReadme(p) {
+    const prov = (p.db && p.db.provider) || 'none';
+    const dbHelp = {
+      supabase: '1. In Supabase, open SQL Editor and run `schema-supabase.sql`.\n2. Put your project URL and publishable key in WebBasic (Data tab). They end up in `config/config.js`.\n3. Never use the service_role key in a form.',
+      firebase: '1. In Firebase, create a Firestore database.\n2. Paste `firestore.rules` into Firestore > Rules.\n3. Put your Firebase web config in WebBasic (Data tab). It ends up in `config/config.js`.',
+      mariadb: '1. Run `schema.sql` on your MariaDB/MySQL server.\n2. Copy `.env.example` to `.env` on the server and fill in the database values.\n3. Upload the whole folder to a PHP host. `.htaccess` keeps `.env` private.',
+      xampp: '1. Copy this folder into `xampp/htdocs/`.\n2. Start Apache and MySQL in the XAMPP Control Panel.\n3. In phpMyAdmin, create the database named in `.env`, then run `schema.sql`.\n4. Open `http://localhost/<folder>/`.',
+      none: 'No database chosen yet. Forms save into the browser only. Pick a database in WebBasic (Data tab) when you are ready.'
+    }[prov] || '';
+    return `# ${p.name}
+
+Made with **WebBasic** - Make it simple and easy.
+
+## Files
+
+- \`${folder(p)}\` - one set of files per form (\`.html\`, \`.css\`, \`.js\`${nativeMode(p) ? ', \`.php\`' : ''})
+- \`common.css\`, \`common.js\` - shared by every form
+- \`config/config.js\` - database settings safe for the browser
+- \`images/\` - pictures used by the forms
+- \`webbasic.json\` - the WebBasic project file (open it again in WebBasic to keep designing)
+${isPhpDb(p) ? '- `api/` - PHP files that talk to the database\n- `.env.example` - copy to `.env` on your server (never commit `.env`)\n- `schema.sql` - creates the tables\n' : ''}${prov === 'supabase' ? '- `schema-supabase.sql` - creates the tables in Supabase\n' : ''}${prov === 'firebase' ? '- `firestore.rules` - sample security rules\n' : ''}
+## Database: ${prov}
+
+${dbHelp}
+
+## Publish
+
+${isPhpDb(p) ? 'PHP files need a PHP server (XAMPP or a PHP host). GitHub Pages cannot run PHP.' : 'Turn on GitHub Pages (Settings > Pages > Deploy from branch) and open the link it gives you.'}
+`;
+  }
+
+  /* ---------- all files of a project ---------- */
+  function files(p, opts) {
+    opts = opts || {};
+    const out = [];
+    const add = (path, content, encoding) => out.push({ path, content, encoding: encoding || 'utf-8' });
+    const fdir = folder(p);
+    const native = nativeMode(p);
+    add('index.html', projectIndex(p));
+    add('common.css', baseCss() + (p.commonCss ? '\n/* ===== YOUR SHARED CSS ===== */\n' + p.commonCss + '\n' : ''));
+    add('common.js', '/* common.js - made by WebBasic. The WebBasic runtime: controls, MessageBox, data helpers. */\n(' + WBRuntime.toString() + ')();\n' + (p.commonJs ? '\n/* ===== YOUR SHARED JS ===== */\n' + p.commonJs + '\n' : ''));
+    add('config/config.js', configJs(p));
+    p.forms.forEach((f) => {
+      if (native) add(fdir + f.name + '.php', formPhp(f, p));
+      else add(fdir + f.name + '.html', formHtml(f, p));
+      add(fdir + f.name + '.css', formCss(f));
+      add(fdir + f.name + '.js', formJs(f));
+    });
+    (p.images || []).forEach((img) => add('images/' + img.name, img.dataUrl.split(',')[1], 'base64'));
+    if (isPhpDb(p)) {
+      add('api/db.php', dbPhp());
+      add('api/crud.php', crudPhp(p));
+      add('.env.example', envFile(p, true));
+      if (opts.includeEnv) add('.env', envFile(p, false));
+      add('.htaccess', htaccess());
+      add('schema.sql', schemaMysql(p));
+    }
+    if (p.db && p.db.provider === 'supabase') add('schema-supabase.sql', schemaSupabase(p));
+    if (p.db && p.db.provider === 'firebase') add('firestore.rules', firestoreRules(p));
+    add('.gitignore', gitignore());
+    add('README.md', projectReadme(p));
+    if (p.pwa) {
+      add('manifest.webmanifest', projectManifest(p));
+      add('sw.js', projectSw(p, out));
+    }
+    add('webbasic.json', JSON.stringify(projectFile(p), null, 2) + '\n');
+    return out;
+  }
+
+  /* The saved project: images are kept as separate files, so only their names go in the JSON */
+  function projectFile(p) {
+    const c = U.clone(p);
+    c.images = (c.images || []).map((i) => ({ name: i.name, bytes: i.bytes }));
+    delete c.activity;
+    delete c.sync;
+    delete c.updatedAt;
+    delete c.repo;
+    return c;
+  }
+
+  /* ---------- live preview: one self-contained page ---------- */
+  function previewDoc(f, p, opts) {
+    opts = opts || {};
+    const prov = p.db && p.db.provider;
+    const live = opts.live && (prov === 'supabase' || prov === 'firebase');
+    const cfg = live ? configJs(p) : 'window.WB_CONFIG = { provider: "local" };';
+    const cdn = live ? (prov === 'supabase' ? CDN.supabase : CDN.firebase) : '';
+    const js = formJs(f).replace(/<\/script/gi, '<\\/script');
+    return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(f.title || f.name)}</title>
+<style>${baseCss()}\n${p.commonCss || ''}\n${formCss(f)}</style>
+${cdn}<script>${cfg}<\/script>
+<script>${'(' + WBRuntime.toString() + ')();'}\n${(p.commonJs || '').replace(/<\/script/gi, '<\\/script')}<\/script>
+</head><body class="wb-page">
+${f.customHtml || ''}
+<div id="${esc(f.name)}" class="wb-form${f.showTitleBar === false ? ' no-frame' : ''}">
+${titleBar(f)}  <div class="wb-client">
+${bodyControls(f, p, { images: imageMap(p, null) })}
+  </div>
+</div>
+<script>${js}<\/script>
+</body></html>`;
+  }
+
+  window.WBGen = { ctlStyle: fontCss, baseCss, formCss, formHtml, formJs, formPhp, configJs, envFile, dbPhp, crudPhp, schemaMysql, schemaSupabase, firestoreRules, files, previewDoc, tables, folder, nativeMode, isPhpDb, projectFile };
+})();
