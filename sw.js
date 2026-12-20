@@ -1,6 +1,7 @@
 /* WebBasic service worker: keeps the app working offline.
    Bump VERSION whenever app files change so users get the new version. */
-const VERSION = 'webbasic-v2.0.0';
+const VERSION = 'webbasic-v2.1.0';
+const RUN = 'webbasic-run'; /* files for Run in a browser tab, written by js/run.js */
 const FILES = [
   './',
   'index.html',
@@ -35,6 +36,7 @@ const FILES = [
   'js/layout.js',
   'js/codeeditor.js',
   'js/wizard.js',
+  'js/run.js',
   'js/screens.js',
   'js/app.js',
   'icons/icon-192.png',
@@ -49,7 +51,7 @@ self.addEventListener('install', (e) => {
 });
 
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== VERSION && k !== RUN).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
 /* App files: cache first, refreshed in the background. Everything else (GitHub API, CDNs): network. */
@@ -58,6 +60,8 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== location.origin) return;
+  const runBase = new URL('run/', self.registration.scope).pathname;
+  if (url.pathname.startsWith(runBase)) { e.respondWith(runFile(url, runBase)); return; }
   e.respondWith(
     caches.match(req, { ignoreSearch: true }).then((hit) => {
       const net = fetch(req).then((res) => {
@@ -68,3 +72,15 @@ self.addEventListener('fetch', (e) => {
     })
   );
 });
+
+/* Run in a browser tab: serve the project's generated files from the run cache */
+async function runFile(url, runBase) {
+  if (url.pathname === runBase + '__ping') return new Response('webbasic-run', { headers: { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' } });
+  const cache = await caches.open(RUN);
+  let path = url.origin + url.pathname;
+  if (path.endsWith('/')) path += 'index.html';
+  const hit = await cache.match(path) || await cache.match(path + '.html');
+  if (hit) return hit;
+  return new Response('<!DOCTYPE html><meta charset="utf-8"><title>Not found</title><body style="font:14px Segoe UI,sans-serif;padding:24px"><h1 style="font-size:18px">Not found</h1><p>This file is not in your project. Press <b>Run</b> in WebBasic again.</p></body>',
+    { status: 404, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+}

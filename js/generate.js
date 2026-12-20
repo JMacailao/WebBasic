@@ -785,6 +785,7 @@ ${isPhpDb(p) ? 'PHP files need a PHP server (XAMPP or a PHP host). GitHub Pages 
     delete c.sync;
     delete c.updatedAt;
     delete c.repo;
+    delete c.xamppUrl;
     return c;
   }
 

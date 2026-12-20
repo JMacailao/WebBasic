@@ -282,3 +282,5 @@ body.resizing-v,body.resizing-v *{cursor:row-resize!important;user-select:none}
   .dash-nav a,.dash-nav button{width:auto}
   .dash-nav .who{display:none}
 }
+.btn.run-btn{background:#107c10;border-color:#107c10;color:#fff;font-weight:600}
+.btn.run-btn:hover{background:#0b5e0b}

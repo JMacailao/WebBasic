@@ -24,8 +24,15 @@ It's plain HTML, CSS and JavaScript with no build step. It runs from GitHub Page
 - Your own HTML, CSS and JS are kept when WebBasic rewrites the generated parts
 - Shared `common.css` and `common.js` for all forms
 
-**Preview**
-- Runs the form live at Desktop, Tablet (768) and Phone (390) sizes
+**Run and preview**
+- **Run (F5)** opens your form in a real browser tab (Chrome, Edge or any browser) at an address like `…/run/forms/CustomerEntry.html`
+  - Links, menus and `Form.open()` move between forms like a real website
+  - The tab reloads by itself every time you change something in WebBasic
+  - Use the browser's DevTools (F12) to inspect elements and debug your JS
+  - Supabase and Firebase projects use your real database
+  - PHP projects (MariaDB/XAMPP) ask first: **Open on XAMPP** (your `http://localhost/...` address, remembered) or **Run here with test data**
+  - Needs WebBasic opened from `https://` or `localhost`. Opened as a plain file, Run opens just the current form
+- **Preview (Shift+F5)** runs the form inside WebBasic at Desktop, Tablet (768) and Phone (390) sizes
 - On phones, controls stack into one column automatically
 
 **Data**
@@ -86,7 +93,8 @@ You can also choose **Work offline**. Projects are then saved in the browser, an
 | Select all / Delete | Ctrl+A / Delete |
 | Move 1 px / 8 px / Resize | Arrows / Ctrl+Arrows / Shift+Arrows |
 | Bring to front / Send to back | Ctrl+Shift+] / Ctrl+Shift+[ |
-| Preview / Phone preview | F5 / Ctrl+Shift+M |
+| Run in a browser tab | F5 |
+| Preview inside WebBasic / Phone preview | Shift+F5 / Ctrl+Shift+M |
 | Code / Properties | F7 / F4 |
 | Save / Save to GitHub | Ctrl+S / Ctrl+Shift+S |
 | Grid / Zoom | Ctrl+G / Ctrl+Plus, Ctrl+Minus, Ctrl+0 |
@@ -135,6 +143,7 @@ js/controls.js      control types, properties, events
 js/layoutmodel.js   containers, Anchor and Dock
 js/codeeditor.js    code editor setup and autocomplete
 js/wizard.js        new form templates and Form from a table
+js/run.js           Run: serves the project to a real browser tab, live reload
 js/runtime.js       the runtime shipped to every exported project as common.js
 js/generate.js      turns a project into HTML, CSS, JS, PHP and config files
 js/store.js         project data, autosave, undo/redo
@@ -144,7 +153,7 @@ js/editor.js        the designer surface
 js/panels.js        toolbox, files, images, data, properties, events, code
 js/screens.js       sign in, choose repo, dashboard
 js/app.js           routes and shared actions
-sw.js, manifest.json  offline and install support
+sw.js, manifest.json  offline and install support; sw.js also serves run/
 vendor/jszip.min.js   zip export (MIT, see vendor/jszip-LICENSE.md)
 vendor/codemirror/    code editor (MIT, see vendor/codemirror/LICENSE)
 ```
