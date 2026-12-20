@@ -24,7 +24,7 @@
     Timer:          { group: 'Components', prefix: 'tmr', w: 0, h: 0, nonVisual: true, props: { interval: 1000, enabledAtStart: false }, events: ['Tick'] }
   };
 
-  const COMMON_PROPS = { font: '', fontSize: 9, bold: false, italic: false, foreColor: '', backColor: '', enabled: true, visible: true, opacity: 100, tabIndex: 0, tooltip: '', cssClass: '', dataField: '' };
+  const COMMON_PROPS = { font: '', fontSize: 9, bold: false, italic: false, foreColor: '', backColor: '', enabled: true, visible: true, opacity: 100, radius: 0, tabIndex: 0, tooltip: '', cssClass: '', dataField: '' };
 
   /* Property grid rows */
   const P = (key, label, group, type, extra) => Object.assign({ key, label, group, type }, extra || {});
@@ -37,6 +37,7 @@
       P('italic', 'Italic', 'Appearance', 'bool'),
       P('foreColor', 'ForeColor', 'Appearance', 'color'),
       P('backColor', 'BackColor', 'Appearance', 'color'),
+      P('radius', 'BorderRadius (px)', 'Appearance', 'number', { min: 0, max: 999 }),
       P('opacity', 'Opacity (%)', 'Appearance', 'range', { min: 0, max: 100, step: 5 }),
       P('cssClass', 'CssClass', 'Appearance', 'text'),
       P('enabled', 'Enabled', 'Behavior', 'bool'),
@@ -67,7 +68,7 @@
     TextBox: [], PictureBox: ['text', 'font', 'fontSize', 'bold', 'italic', 'foreColor'], ProgressBar: ['text', 'font', 'fontSize', 'bold', 'italic', 'foreColor'],
     HtmlBox: ['text'], Panel: ['text', 'dataField'], GroupBox: ['dataField'], DataGridView: ['text'],
     ComboBox: ['text'], ListBox: ['text'], DateTimePicker: ['text'], NumericUpDown: ['text'],
-    Timer: ['text', 'font', 'fontSize', 'bold', 'italic', 'foreColor', 'backColor', 'opacity', 'cssClass', 'enabled', 'visible', 'tabIndex', 'tooltip', 'dataField']
+    Timer: ['text', 'font', 'fontSize', 'bold', 'italic', 'foreColor', 'backColor', 'radius', 'opacity', 'cssClass', 'enabled', 'visible', 'tabIndex', 'tooltip', 'dataField']
   };
 
   const FORM_PROPS = [
@@ -75,6 +76,7 @@
     P('title', 'Text (title bar)', 'Appearance', 'text'),
     P('showTitleBar', 'Show window frame', 'Appearance', 'bool'),
     P('backColor', 'BackColor', 'Appearance', 'color'),
+    P('radius', 'BorderRadius (px)', 'Appearance', 'number', { min: 0, max: 60 }),
     P('font', 'Font', 'Appearance', 'select', { options: ['Segoe UI', 'Tahoma', 'Arial', 'Verdana', 'Georgia'] }),
     P('fontSize', 'Font size (pt)', 'Appearance', 'number', { min: 6, max: 24 }),
     P('opacity', 'Opacity (%)', 'Appearance', 'range', { min: 20, max: 100, step: 5 }),

@@ -45,16 +45,20 @@
     Ed.grid = U.pref.get('grid', true);
     Ed.snap = U.pref.get('snap', true);
     Ed.codeOpen = U.pref.get('codeOpen', window.innerWidth >= 700);
+    Ed.layout = Object.assign({ leftW: 236, rightW: 300, codeH: 280, leftMini: false, rightMini: false }, U.pref.get('layout', {}));
     root.innerHTML = '';
     const ed = U.el(`<div class="ed">
       <header class="ed-top"></header>
       <div class="ed-main">
         <aside class="ed-left" aria-label="Toolbox and project"></aside>
+        <div class="ed-split" data-split="left" role="separator" aria-orientation="vertical" aria-label="Resize the toolbox. Arrow keys resize, Enter minimizes." tabindex="0"></div>
         <section class="ed-center" aria-label="Form designer">
           <div class="ed-canvasbar"></div>
           <div class="ed-canvas" tabindex="-1"><div class="ed-stage"></div></div>
+          <div class="ed-hsplit" data-split="code" role="separator" aria-orientation="horizontal" aria-label="Resize the code panel. Arrow keys resize, Enter minimizes." tabindex="0"></div>
           <section class="ed-code" aria-label="Code"></section>
         </section>
+        <div class="ed-split" data-split="right" role="separator" aria-orientation="vertical" aria-label="Resize the properties panel. Arrow keys resize, Enter minimizes." tabindex="0"></div>
         <aside class="ed-right" aria-label="Properties"></aside>
       </div>
       <footer class="ed-status" aria-live="polite"></footer>
@@ -65,7 +69,9 @@
       canvas: $('.ed-canvas', ed), stage: $('.ed-stage', ed), code: $('.ed-code', ed), status: $('.ed-status', ed)
     };
     ensureBaseStyle();
+    Ed.bindSplitters(ed);
     Ed.renderAll();
+    Ed.applyLayout();
     if (location.hash !== '#editor/' + Ed.form.id) history.replaceState(null, '', '#editor/' + Ed.form.id);
   };
 
@@ -217,7 +223,7 @@
       if (!t) return;
       if (t.dataset.a === 'grid') { Ed.grid = !Ed.grid; U.pref.set('grid', Ed.grid); }
       if (t.dataset.a === 'snap') { Ed.snap = !Ed.snap; U.pref.set('snap', Ed.snap); }
-      if (t.dataset.a === 'code') { Ed.codeOpen = !Ed.codeOpen; U.pref.set('codeOpen', Ed.codeOpen); Ed.renderCode(); }
+      if (t.dataset.a === 'code') { Ed.togglePanel('code'); return; }
       renderBar();
       Ed.renderCanvas();
     };
@@ -254,9 +260,9 @@
     const visual = ctrls.filter((c) => !C.TYPES[c.type].nonVisual);
     const tray = ctrls.filter((c) => C.TYPES[c.type].nonVisual);
     stage.innerHTML = `
-      <div class="wb-form${f.showTitleBar === false ? ' no-frame' : ''}" style="width:${f.width}px;${f.font && f.font !== 'Segoe UI' ? 'font-family:\'' + U.esc(f.font) + '\',sans-serif;' : ''}${f.fontSize && +f.fontSize !== 9 ? 'font-size:' + f.fontSize + 'pt;' : ''}${f.opacity < 100 ? 'opacity:' + f.opacity / 100 + ';' : ''}">
-        ${f.showTitleBar === false ? '' : '<div class="wb-titlebar" data-form="1"><span>' + U.esc(f.title || f.name) + '</span><i aria-hidden="true">&#8211;</i><i aria-hidden="true">&#9633;</i><i aria-hidden="true">&#10005;</i></div>'}
-        <div class="wb-client${Ed.grid ? ' grid-on' : ''}${Ed.placing ? ' placing' : ''}" style="height:${f.height}px;${f.backColor ? 'background-color:' + U.esc(f.backColor) + ';' : ''}"></div>
+      <div class="wb-form${f.showTitleBar === false ? ' no-frame' : ''}" style="width:${f.width}px;${f.font && f.font !== 'Segoe UI' ? 'font-family:\'' + U.esc(f.font) + '\',sans-serif;' : ''}${f.fontSize && +f.fontSize !== 9 ? 'font-size:' + f.fontSize + 'pt;' : ''}${f.opacity < 100 ? 'opacity:' + f.opacity / 100 + ';' : ''}${+f.radius > 0 ? 'border-radius:' + Math.round(+f.radius) + 'px;' : ''}">
+        ${f.showTitleBar === false ? '' : '<div class="wb-titlebar" data-form="1"' + (+f.radius > 0 ? ' style="border-radius:' + Math.round(+f.radius) + 'px ' + Math.round(+f.radius) + 'px 0 0"' : '') + '><span>' + U.esc(f.title || f.name) + '</span><i aria-hidden="true">&#8211;</i><i aria-hidden="true">&#9633;</i><i aria-hidden="true">&#10005;</i></div>'}
+        <div class="wb-client${Ed.grid ? ' grid-on' : ''}${Ed.placing ? ' placing' : ''}" style="height:${f.height}px;${f.backColor ? 'background-color:' + U.esc(f.backColor) + ';' : ''}${+f.radius > 0 ? 'border-radius:' + (f.showTitleBar === false ? Math.round(+f.radius) + 'px ' + Math.round(+f.radius) + 'px ' : '0 0 ') + Math.round(+f.radius) + 'px ' + Math.round(+f.radius) + 'px;' : ''}"></div>
       </div>
       <div class="ed-tray"></div>`;
     const client = $('.wb-client', stage);
@@ -698,6 +704,12 @@
     if ((mod || e.altKey) && k.toLowerCase() === 'n' && !typing) { e.preventDefault(); Ed.newForm(); return; }
     if (mod && k.toLowerCase() === 'o' && !typing) { e.preventDefault(); const s = $('#formPick'); if (s) s.focus(); return; }
     if (typing) { if (k === 'Escape') e.target.blur(); return; }
+    if (mod && e.altKey && /^Digit[123]$/.test(e.code || '')) {
+      e.preventDefault();
+      const n = e.code.slice(-1);
+      Ed.togglePanel(n === '1' ? 'left' : n === '2' ? 'right' : 'code');
+      return;
+    }
     if (mod && k.toLowerCase() === 'f') { e.preventDefault(); Ed.find(); return; }
     if (mod && !e.shiftKey && k.toLowerCase() === 'z') { e.preventDefault(); Ed.undo(); return; }
     if (mod && (k.toLowerCase() === 'y' || (e.shiftKey && k.toLowerCase() === 'z'))) { e.preventDefault(); Ed.redo(); return; }
@@ -757,6 +769,7 @@
   Ed.SHORTCUTS = [
     ['Edit', [['Copy', 'Ctrl+C'], ['Cut', 'Ctrl+X'], ['Paste', 'Ctrl+V'], ['Duplicate', 'Ctrl+D'], ['Undo', 'Ctrl+Z'], ['Redo', 'Ctrl+Y or Ctrl+Shift+Z'], ['Delete', 'Delete'], ['Write code for the control', 'Enter or double-click']]],
     ['Select and move', [['Select all', 'Ctrl+A'], ['Add to selection', 'Shift+Click or Ctrl+Click'], ['Select many', 'Drag on an empty spot'], ['Select the form', 'Esc'], ['Next / previous control', 'Tab / Shift+Tab'], ['Move 1 px', 'Arrow keys'], ['Move 8 px', 'Ctrl+Arrow'], ['Resize', 'Shift+Arrow'], ['Move without snapping', 'Hold Alt while dragging'], ['Bring to front / send to back', 'Ctrl+Shift+] / Ctrl+Shift+['], ['Forward / backward one', 'Ctrl+] / Ctrl+['], ['Find a control', 'Ctrl+F']]],
+    ['Panels', [['Minimize or restore the toolbox', 'Ctrl+Alt+1'], ['Minimize or restore properties', 'Ctrl+Alt+2'], ['Minimize or restore the code panel', 'Ctrl+Alt+3'], ['Resize a panel', 'Drag its edge, or focus the edge and use the arrow keys'], ['Back to the normal size', 'Double-click the edge']]],
     ['View and run', [['Preview', 'F5'], ['Preview at phone size', 'Ctrl+Shift+M'], ['Code (JS)', 'F7'], ['Back to the designer', 'Shift+F7'], ['Properties', 'F4'], ['Grid on or off', 'Ctrl+G'], ['Zoom in / out / 100%', 'Ctrl+Plus / Ctrl+Minus / Ctrl+0']]],
     ['Files', [['Save on this device', 'Ctrl+S'], ['Save to GitHub', 'Ctrl+Shift+S'], ['New form', 'Ctrl+N (installed app) or Alt+N'], ['Switch form', 'Ctrl+O'], ['Show shortcuts', 'Ctrl+/']]]
   ];

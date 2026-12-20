@@ -231,6 +231,8 @@ function WBRuntime() {
       set backColor(v) { el.style.backgroundColor = v; },
       get foreColor() { return el.style.color; },
       set foreColor(v) { el.style.color = v; },
+      get radius() { return parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0; },
+      set radius(v) { el.style.borderRadius = (typeof v === 'number' ? v + 'px' : v); },
       get opacity() { return el.style.opacity === '' ? 1 : Number(el.style.opacity); },
       set opacity(v) { el.style.opacity = v; },
       get image() { return el.getAttribute('src') || ''; },
