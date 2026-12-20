@@ -92,6 +92,70 @@
     try { await Sync.pull(); U.toast('Up to date with GitHub.', 'ok'); App.route(); } catch (e) { U.toast(e.message, 'bad'); }
   };
 
+  /* ---------- version history (GitHub) ---------- */
+  App.history = async function () {
+    const p = Store.project;
+    if (!p.repo) { U.toast('History comes from GitHub. Connect a repo first.', 'warn'); return; }
+    if (!GH.signedIn()) { U.toast('Sign in to GitHub first.', 'warn'); App.go('#signin'); return; }
+    const node = U.el('<div><p class="muted">Loading saves from GitHub…</p></div>');
+    let list = [];
+    const draw = () => {
+      node.innerHTML = list.length ? '<p class="hint" style="margin-top:0">Each "Save to GitHub" is a version. Restoring puts that version on this device; press Save to GitHub afterwards to keep it there too.</p>' +
+        list.map((c, i) => '<div class="list-row" style="align-items:center;flex-wrap:wrap"><span style="flex:1 1 220px"><b>' + U.esc(c.message) + '</b><span class="small muted" style="display:block">' + U.esc(c.author) + ' · ' + U.timeAgo(c.date) + ' · <a href="' + U.esc(c.url) + '" target="_blank" rel="noopener">' + c.sha.slice(0, 7) + '</a>' + (i === 0 ? ' · newest' : '') + '</span></span>' +
+          '<span class="row"><button type="button" class="btn sm" data-h="form" data-sha="' + c.sha + '">Restore a form…</button><button type="button" class="btn sm" data-h="all" data-sha="' + c.sha + '">Restore everything</button></span></div>').join('')
+        : '<p class="empty">No saves yet.</p>';
+    };
+    node.onclick = async (e) => {
+      const b = e.target.closest('[data-h]');
+      if (!b) return;
+      b.disabled = true;
+      try {
+        const old = await Sync.read(p.repo.owner, p.repo.name, b.dataset.sha);
+        if (!old) throw new Error('That version has no webbasic.json.');
+        if (b.dataset.h === 'all') {
+          if (!(await U.confirm('Restore everything', 'Replace all forms on this device with this version? Your current forms are replaced, but GitHub keeps every version, so you can come back.', 'Restore', true))) { b.disabled = false; return; }
+          await App.restoreProject(old, b.dataset.sha);
+        } else {
+          const pick = await U.dialog({
+            title: 'Restore a form', width: 420,
+            html: '<p>Pick a form from this version. If a form with the same name exists now, it is replaced.</p>' + old.forms.map((f, i) => '<label class="radio-card" style="margin-bottom:6px"><input type="radio" name="hf" value="' + i + '"' + (i ? '' : ' checked') + '><span><b>' + U.esc(f.name) + '</b> <span class="small muted">' + (f.controls || []).length + ' controls</span></span></label>').join(''),
+            buttons: [{ label: 'Cancel', value: null }, { label: 'Restore', primary: true, value: (bd) => +bd.querySelector('input[name=hf]:checked').value }]
+          });
+          if (pick == null) { b.disabled = false; return; }
+          App.restoreForm(old, pick, b.dataset.sha);
+        }
+        document.querySelectorAll('.modal-back').forEach((m) => m.remove());
+        App.refreshCurrent();
+      } catch (err) { U.toast(err.message, 'bad'); b.disabled = false; }
+    };
+    U.dialog({ title: 'History', node, width: 640, buttons: [{ label: 'Close', value: true, primary: true }] });
+    try { list = await GH.commits(p.repo.owner, p.repo.name, p.repo.branch || 'main', 'webbasic.json'); draw(); }
+    catch (err) { node.innerHTML = '<p class="empty">' + U.esc(err.message) + '</p>'; }
+  };
+
+  App.restoreProject = async function (old, sha) {
+    const cur = Store.project;
+    old.repo = cur.repo;
+    old.activity = cur.activity;
+    const fresh = Store.normalize(old);
+    fresh.sync = cur.sync;
+    await Store.use(fresh, Store.key);
+    Store.log('Restored everything from version ' + sha.slice(0, 7));
+    U.toast('Restored. Press Save to GitHub to keep this version there too.', 'ok');
+  };
+
+  App.restoreForm = function (old, index, sha) {
+    const p = Store.project;
+    const f = Store.normalizeForm(U.clone(old.forms[index]));
+    const i = p.forms.findIndex((x) => x.name === f.name);
+    if (i >= 0) { f.id = p.forms[i].id; p.forms[i] = f; } else p.forms.push(f);
+    const names = new Set(p.images.map((x) => x.name));
+    (old.images || []).forEach((img) => { if (!names.has(img.name)) p.images.push(img); });
+    Store.log('Restored form ' + f.name + ' from version ' + sha.slice(0, 7));
+    Store.save();
+    U.toast('Restored ' + f.name + '. Press Save to GitHub to keep it there too.', 'ok');
+  };
+
   App.enablePages = async function () {
     const r = Store.project.repo;
     try {

@@ -7,7 +7,10 @@ It's plain HTML, CSS and JavaScript with no build step. It runs from GitHub Page
 ## What it does
 
 **Designer**
-- Toolbox: Button, Label, TextBox, CheckBox, RadioButton, ComboBox, ListBox, DateTimePicker, NumericUpDown, LinkLabel, PictureBox, ProgressBar, HtmlBox, GroupBox, Panel, DataGridView, Timer
+- Toolbox: Button, Label, TextBox, CheckBox, RadioButton, ComboBox, ListBox, DateTimePicker, NumericUpDown, LinkLabel, PictureBox, ProgressBar, HtmlBox, RichTextBox, MenuStrip, StatusStrip, GroupBox, Panel, TabControl, DataGridView, Chart, Timer
+- Real containers: controls dropped in a GroupBox, Panel or tab page belong to it and move with it
+- Anchor and Dock, like WinForms: stretch with the window, stick to an edge, or fill. New forms fill the browser window.
+- Snaplines: blue guides when a control lines up with another control or the form
 - Drag from the toolbox, or tap then tap the form on a phone
 - Move with an 8 px snap grid (hold Alt to move freely), resize with 8 handles, select many with a drag box
 - Align and same-size tools, bring to front / send to back, lock
@@ -16,7 +19,7 @@ It's plain HTML, CSS and JavaScript with no build step. It runs from GitHub Page
 - Undo and redo, copy, cut, paste, duplicate, plus keyboard shortcuts for everything (press `Ctrl+/`)
 
 **Code**
-- HTML, CSS, JS, PHP and Config tabs
+- HTML, CSS, JS, PHP and Config tabs in a real code editor: colors, line numbers, brackets, and autocomplete for your controls and their properties (Ctrl+Space)
 - Every form gets its own `Name.html`, `Name.css` and `Name.js`, created automatically
 - Your own HTML, CSS and JS are kept when WebBasic rewrites the generated parts
 - Shared `common.css` and `common.js` for all forms
@@ -32,12 +35,21 @@ It's plain HTML, CSS and JavaScript with no build step. It runs from GitHub Page
 - Generates `config/config.js`, `.env`, `.env.example`, `.gitignore`, `.htaccess`, `schema.sql`, `schema-supabase.sql` and `firestore.rules`
 - `.env` is never pushed to GitHub
 
+**Forms that work together**
+- **Form from a table:** type `products: name, price:number, category:list(Food|Drinks), active:bool`, and you get fields, a searchable list, and New / Save / Delete with working code.
+- **Form.open('OrdersForm', { id: 5 })** opens another form; the other form reads `Form.args`. MenuStrip items can open a form directly: `Orders => OrdersForm`.
+- **Sign-in:** a ready Login form. Set *Requires sign-in* and *Allowed roles* on any form.
+  - Supabase Auth or Firebase Auth from the browser
+  - PHP sessions for MariaDB and XAMPP; the first account becomes admin
+  - Browser only: any email works, for testing
+
 **Images.** Upload once and reuse anywhere. Big photos are shrunk and saved as WebP.
 
 **GitHub**
 - Create a new repo or use an existing one; starter files go in as one commit
 - Save to GitHub pushes only changed files as one commit, and deleted forms are removed
 - Pull latest, and turn on GitHub Pages with one click
+- History: see every save and restore the whole project, or just one form, from any version
 
 ## Use it
 
@@ -78,6 +90,8 @@ You can also choose **Work offline**. Projects are then saved in the browser, an
 | Code / Properties | F7 / F4 |
 | Save / Save to GitHub | Ctrl+S / Ctrl+Shift+S |
 | Grid / Zoom | Ctrl+G / Ctrl+Plus, Ctrl+Minus, Ctrl+0 |
+| Minimize toolbox / properties / code | Ctrl+Alt+1 / 2 / 3 |
+| Autocomplete in the code editor | Ctrl+Space |
 | All shortcuts | Ctrl+/ |
 
 ## Code you can use in a form
@@ -102,6 +116,14 @@ function dgvCustomers_CellClick(sender, e) {
 - **Data:** `data.list`, `data.get`, `data.insert`, `data.update`, `data.remove`
 - **Form:** `Form.getRecord`, `Form.setRecord`, `Form.save`, `Form.remove`, `Form.clear`, `Form.title`, `Form.close()`
 - **MessageBox:** `MessageBox.show(text, title)`, `MessageBox.confirm(text, title)`
+- **Forms:** `Form.open(name, args)`, `Form.args`
+- **Sign-in:** `auth.signIn(email, password)`, `auth.signUp(email, password)`, `auth.signOut()`, `auth.user`, `auth.role`, `auth.require(['admin'])`
+- **More controls:**
+  - TabControl: `.selectedIndex`
+  - MenuStrip: `ItemClicked` event, `e.item`
+  - StatusStrip: `.text`, `.setPanel(i, text)`
+  - RichTextBox: `.html`
+  - Chart: `.setData(labels, values)`, `.dataSource`
 
 ## Files in this repo
 
@@ -110,6 +132,9 @@ index.html          the app
 css/app.css         app styles
 js/util.js          helpers, storage, dialogs
 js/controls.js      control types, properties, events
+js/layoutmodel.js   containers, Anchor and Dock
+js/codeeditor.js    code editor setup and autocomplete
+js/wizard.js        new form templates and Form from a table
 js/runtime.js       the runtime shipped to every exported project as common.js
 js/generate.js      turns a project into HTML, CSS, JS, PHP and config files
 js/store.js         project data, autosave, undo/redo
@@ -121,6 +146,7 @@ js/screens.js       sign in, choose repo, dashboard
 js/app.js           routes and shared actions
 sw.js, manifest.json  offline and install support
 vendor/jszip.min.js   zip export (MIT, see vendor/jszip-LICENSE.md)
+vendor/codemirror/    code editor (MIT, see vendor/codemirror/LICENSE)
 ```
 
 When you change app files, bump `VERSION` in `sw.js` so installed copies update.

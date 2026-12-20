@@ -22,7 +22,12 @@
     GroupBox: '<path d="M8 6H4v14h16V6h-8"/>',
     Panel: '<rect x="4" y="4" width="16" height="16" stroke-dasharray="3 2"/>',
     DataGridView: '<rect x="3" y="5" width="18" height="14"/><path d="M3 10h18M9 5v14M15 5v14"/>',
-    Timer: '<circle cx="12" cy="13" r="7"/><path d="M12 9v4l2 2M10 3h4"/>'
+    Timer: '<circle cx="12" cy="13" r="7"/><path d="M12 9v4l2 2M10 3h4"/>',
+    RichTextBox: '<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M3 8h18M7 12h10M7 16h6"/>',
+    MenuStrip: '<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M3 9h18M6 6.5h3M11 6.5h3"/>',
+    StatusStrip: '<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M3 16h18M6 18h4"/>',
+    TabControl: '<path d="M3 20V8h6V5h6v3h6v12z"/><path d="M9 8h6"/>',
+    Chart: '<path d="M4 20V4M4 20h16"/><rect x="7" y="12" width="3" height="6"/><rect x="12" y="8" width="3" height="10"/><rect x="17" y="14" width="2" height="4"/>'
   };
   const icon = (t, size) => '<svg aria-hidden="true" width="' + (size || 18) + '" height="' + (size || 18) + '" viewBox="0 0 24 24" fill="none" stroke="#3b3b3b" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' + (ICON[t] || '') + '</svg>';
 
@@ -40,6 +45,7 @@
     Ed.root = root;
     Ed.form = (formId && Store.form(formId)) || p.forms[0];
     Ed.sel = [];
+    Ed.activePages = {};
     Ed.active = true;
     Ed.zoom = U.pref.get('zoom', window.innerWidth < 700 ? 0.75 : 1);
     Ed.grid = U.pref.get('grid', true);
@@ -100,6 +106,7 @@
   Ed.refresh = function (opts) {
     opts = opts || {};
     Ed.sel = Ed.sel.filter((id) => Ed.form.controls.some((c) => c.id === id));
+    WBLayout.applyDocks(Ed.form);
     Ed.renderCanvas();
     if (!opts.keepProps) Ed.renderRight();
     Ed.renderCodeSoon();
@@ -112,6 +119,7 @@
   Ed.change = function (fn, opts) {
     Store.checkpoint(Ed.form);
     fn();
+    WBLayout.applyDocks(Ed.form);
     Ed.form.updatedAt = new Date().toISOString();
     Store.save();
     Ed.refresh(opts);
@@ -178,26 +186,7 @@
   };
 
   /* Ask for a name and make the form. Works from any screen. */
-  Ed.newFormDialog = async function () {
-    const node = U.el(`<div>
-      <div class="field"><label class="lbl" for="nfName">Form name</label><input id="nfName" class="fld" type="text" value="${U.esc(Store.uniqueFormName('Form'))}"><div class="hint">Letters, numbers and _ only. It becomes the file names: Name.html, Name.css, Name.js</div></div>
-      <label class="check"><input type="checkbox" id="nfSample"><span>Start from the sample Customer entry form</span></label></div>`);
-    const res = await U.dialog({
-      title: 'New form', node,
-      buttons: [{ label: 'Cancel', value: null }, {
-        label: 'Create', primary: true,
-        onClick: (body) => {
-          const n = $('#nfName', body).value.trim();
-          if (!C.validName(n)) { U.toast('Use letters, numbers and _ only, starting with a letter.', 'bad'); return false; }
-          if (Store.project.forms.some((x) => x.name === n)) { U.toast('There is already a form with that name.', 'bad'); return false; }
-          return true;
-        },
-        value: (body) => ({ name: $('#nfName', body).value.trim(), sample: $('#nfSample', body).checked })
-      }]
-    });
-    if (!res) return null;
-    return Store.addForm(res.name, res.sample);
-  };
+  Ed.newFormDialog = function () { return WBWizard.newFormDialog(); };
 
   Ed.saveLocal = async function () {
     await Store.saveNow();
@@ -216,6 +205,7 @@
       <button type="button" class="btn sm" data-a="grid" aria-pressed="${Ed.grid}">Grid</button>
       <button type="button" class="btn sm" data-a="snap" aria-pressed="${Ed.snap}">Snap to grid</button>
       <button type="button" class="btn sm" data-a="code" aria-pressed="${Ed.codeOpen}">Code</button>
+      ${Ed.form.fillWindow ? '<span class="chip blue" title="When opened, this form fills the whole browser window. Use Anchor and Dock to stretch controls.">Fills the window</span>' : ''}
       <span class="muted small" style="margin-left:auto">${Ed.placing ? 'Tap the form to place a ' + Ed.placing + '. Esc to cancel.' : 'Drag controls from the toolbox. Double-click a control to write its code.'}</span>`;
     $('#zoomSel', b).onchange = (e) => { Ed.setZoom(+e.target.value); };
     b.onclick = (e) => {
@@ -244,8 +234,9 @@
   }
 
   function styleFor(c, f) {
-    const s = ['left:' + c.x + 'px', 'top:' + c.y + 'px', 'width:' + c.w + 'px', 'height:' + c.h + 'px', 'z-index:' + ((c.z || 0) + 10)]
+    const s = ['left:' + c.x + 'px', 'top:' + c.y + 'px', 'width:' + c.w + 'px', 'height:' + c.h + 'px', 'z-index:' + (10 + WBLayout.depth(f, c) * 1000 + (c.z || 0) + 500)]
       .concat(WBGen.ctlStyle(c, f.font).filter((x) => x.indexOf('display:none') < 0));
+    if (WBLayout.hiddenByTab(f, c, Ed.activePages)) s.push('display:none');
     if (c.props.visible === false) s.push('outline:1px dotted #999');
     if (c.props.visible === false && !(c.props.opacity < 100)) s.push('opacity:.45');
     return s.join(';');
@@ -262,13 +253,13 @@
     stage.innerHTML = `
       <div class="wb-form${f.showTitleBar === false ? ' no-frame' : ''}" style="width:${f.width}px;${f.font && f.font !== 'Segoe UI' ? 'font-family:\'' + U.esc(f.font) + '\',sans-serif;' : ''}${f.fontSize && +f.fontSize !== 9 ? 'font-size:' + f.fontSize + 'pt;' : ''}${f.opacity < 100 ? 'opacity:' + f.opacity / 100 + ';' : ''}${+f.radius > 0 ? 'border-radius:' + Math.round(+f.radius) + 'px;' : ''}">
         ${f.showTitleBar === false ? '' : '<div class="wb-titlebar" data-form="1"' + (+f.radius > 0 ? ' style="border-radius:' + Math.round(+f.radius) + 'px ' + Math.round(+f.radius) + 'px 0 0"' : '') + '><span>' + U.esc(f.title || f.name) + '</span><i aria-hidden="true">&#8211;</i><i aria-hidden="true">&#9633;</i><i aria-hidden="true">&#10005;</i></div>'}
-        <div class="wb-client${Ed.grid ? ' grid-on' : ''}${Ed.placing ? ' placing' : ''}" style="height:${f.height}px;${f.backColor ? 'background-color:' + U.esc(f.backColor) + ';' : ''}${+f.radius > 0 ? 'border-radius:' + (f.showTitleBar === false ? Math.round(+f.radius) + 'px ' + Math.round(+f.radius) + 'px ' : '0 0 ') + Math.round(+f.radius) + 'px ' + Math.round(+f.radius) + 'px;' : ''}"></div>
+        <div class="wb-client${Ed.grid ? ' grid-on' : ''}${Ed.placing ? ' placing' : ''}" style="height:${f.height}px;${f.backColor ? 'background-color:' + U.esc(f.backColor) + ';--wb-bg:' + U.esc(f.backColor) + ';' : ''}${+f.radius > 0 ? 'border-radius:' + (f.showTitleBar === false ? Math.round(+f.radius) + 'px ' + Math.round(+f.radius) + 'px ' : '0 0 ') + Math.round(+f.radius) + 'px ' + Math.round(+f.radius) + 'px;' : ''}"></div>
       </div>
       <div class="ed-tray"></div>`;
     const client = $('.wb-client', stage);
     visual.forEach((c) => {
       let el;
-      try { el = U.el(C.html(c, { designer: true, images: imgs })); } catch (e) { el = U.el('<div class="wb-unknown"></div>'); }
+      try { el = U.el(C.html(c, { designer: true, images: imgs, activePage: Ed.activePages[c.id] })); } catch (e) { el = U.el('<div class="wb-unknown"></div>'); }
       if (!el) el = U.el('<div></div>');
       el.removeAttribute('id');
       el.dataset.id = c.id;
@@ -293,7 +284,7 @@
     if (!client) return;
     $$('.sel-box,.handle,.form-handle', client).forEach((x) => x.remove());
     $$('.tray-item', Ed.el.stage).forEach((t) => t.classList.toggle('sel', Ed.sel.indexOf(t.dataset.id) >= 0));
-    const sel = Ed.selected().filter((c) => !C.TYPES[c.type].nonVisual);
+    const sel = Ed.selected().filter((c) => !C.TYPES[c.type].nonVisual && !WBLayout.hiddenByTab(Ed.form, c, Ed.activePages));
     sel.forEach((c, i) => {
       const b = document.createElement('div');
       b.className = 'sel-box' + (i ? ' secondary' : '');
@@ -338,10 +329,41 @@
   Ed.pointIn = pointIn;
   const snapV = (v, e) => (Ed.snap && !(e && e.altKey)) ? Math.round(v / GRID) * GRID : Math.round(v);
 
-  /* Controls fully inside a container move with it */
-  function childrenOf(cont) {
-    return Ed.form.controls.filter((c) => c !== cont && !C.TYPES[c.type].nonVisual && (c.z || 0) > (cont.z || 0) && c.x >= cont.x && c.y >= cont.y && c.x + c.w <= cont.x + cont.w && c.y + c.h <= cont.y + cont.h);
+  /* ---------- snaplines: line up with other controls' edges and centers, and the form's ---------- */
+  function snapTargets(skip) {
+    const f = Ed.form;
+    const xs = [0, Math.round(f.width / 2), f.width], ys = [0, Math.round(f.height / 2), f.height];
+    f.controls.forEach((c) => {
+      if (skip.has(c.id) || !WBLayout.isVisual(c) || WBLayout.hiddenByTab(f, c, Ed.activePages)) return;
+      xs.push(c.x, c.x + Math.round(c.w / 2), c.x + c.w);
+      ys.push(c.y, c.y + Math.round(c.h / 2), c.y + c.h);
+    });
+    return { xs, ys };
   }
+  /* edges: list of candidate positions on one axis; returns the best shift and the line position */
+  function bestSnap(edges, targets) {
+    const TH = 6 / (Ed.zoom || 1);
+    let best = null;
+    edges.forEach((e) => targets.forEach((t) => {
+      const d = t - e;
+      if (Math.abs(d) <= TH && (!best || Math.abs(d) < Math.abs(best.d))) best = { d, at: t };
+    }));
+    return best;
+  }
+  function drawSnaplines(lines) {
+    const client = $('.wb-client', Ed.el.stage);
+    if (!client) return;
+    $$('.snapline', client).forEach((x) => x.remove());
+    (lines || []).forEach((l) => {
+      const d = document.createElement('div');
+      d.className = 'snapline ' + l.axis;
+      if (l.axis === 'v') d.style.cssText = 'left:' + l.at + 'px;top:0;bottom:0';
+      else d.style.cssText = 'top:' + l.at + 'px;left:0;right:0';
+      client.appendChild(d);
+    });
+  }
+  Ed.snapTargets = snapTargets;
+  Ed.bestSnap = bestSnap;
 
   function bindCanvas(client, trayEl) {
     client.onpointerdown = (e) => {
@@ -405,13 +427,25 @@
   function startMove(e, client, id) {
     const add = e.shiftKey || e.ctrlKey || e.metaKey;
     if (add) { Ed.select([id], true); return; }
+    const hit = Ed.form.controls.find((c) => c.id === id);
+    if (hit && C.TYPES[hit.type].tabs) {
+      /* clicking a tab's title shows that page */
+      const el = $('.wb-client > [data-id="' + id + '"]', Ed.el.stage);
+      const btns = el ? $$('.wb-tabhead button', el) : [];
+      const k = btns.findIndex((b) => { const r = b.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; });
+      if (k >= 0) { Ed.activePages[id] = k; Ed.sel = [id]; Ed.renderCanvas(); Ed.renderRight(); Ed.renderStatus(); return; }
+    }
     if (Ed.sel.indexOf(id) < 0) Ed.select([id]);
     else if (Ed.sel[0] !== id) { Ed.sel.splice(Ed.sel.indexOf(id), 1); Ed.sel.unshift(id); Ed.renderSelection(); Ed.renderRight(); }
     const moving = Ed.selected().filter((c) => !c.locked);
     if (!moving.length) return;
     const extra = [];
-    moving.filter((c) => C.TYPES[c.type].container).forEach((cont) => childrenOf(cont).forEach((ch) => { if (moving.indexOf(ch) < 0 && extra.indexOf(ch) < 0) extra.push(ch); }));
+    moving.filter((c) => C.TYPES[c.type].container).forEach((cont) => WBLayout.descendants(Ed.form, cont.id).forEach((ch) => { if (moving.indexOf(ch) < 0 && extra.indexOf(ch) < 0) extra.push(ch); }));
     const all = moving.concat(extra);
+    const skip = new Set(all.map((c) => c.id));
+    const targets = snapTargets(skip);
+    const bx0 = Math.min.apply(null, moving.map((c) => c.x)), by0 = Math.min.apply(null, moving.map((c) => c.y));
+    const bw = Math.max.apply(null, moving.map((c) => c.x + c.w)) - bx0, bh = Math.max.apply(null, moving.map((c) => c.y + c.h)) - by0;
     const start = all.map((c) => ({ c, x: c.x, y: c.y }));
     const p0 = pointIn(client, e);
     const prim = moving[0];
@@ -424,12 +458,25 @@
       if (!moved && Math.abs(dx0) < 3 && Math.abs(dy0) < 3) return;
       moved = true;
       const nx = snapV(px + dx0, ev), ny = snapV(py + dy0, ev);
-      const dx = nx - px, dy = ny - py;
+      let dx = nx - px, dy = ny - py;
+      const lines = [];
+      if (!ev.altKey) {
+        /* snaplines win over the grid when something lines up */
+        const fx = bx0 + px + dx0 - px, fy = by0 + py + dy0 - py;
+        const sx = bestSnap([fx, fx + bw / 2, fx + bw], targets.xs);
+        const sy = bestSnap([fy, fy + bh / 2, fy + bh], targets.ys);
+        if (sx) { dx = Math.round(fx + sx.d - bx0); lines.push({ axis: 'v', at: sx.at }); }
+        if (sy) { dy = Math.round(fy + sy.d - by0); lines.push({ axis: 'h', at: sy.at }); }
+      }
       start.forEach((s) => { s.c.x = s.x + dx; s.c.y = s.y + dy; updateEl(s.c); });
+      drawSnaplines(lines);
       Ed.renderSelection();
       Ed.renderStatus();
     }, () => {
+      drawSnaplines([]);
       if (!moved) { if (pushed) Store.dropCheckpoint(Ed.form); return; }
+      /* dropped into (or out of) a container */
+      moving.forEach((c) => WBLayout.assignParent(Ed.form, c, Ed.activePages));
       Store.save();
       Ed.refresh();
     });
@@ -439,6 +486,8 @@
     const c = Ed.primary();
     if (!c) return;
     const s = { x: c.x, y: c.y, w: c.w, h: c.h };
+    const targets = snapTargets(new Set([c.id].concat(WBLayout.descendants(Ed.form, c.id).map((k) => k.id))));
+    const isCont = WBLayout.isContainer(c);
     const p0 = pointIn(client, e);
     const pushed = Store.checkpoint(Ed.form);
     let moved = false;
@@ -451,13 +500,30 @@
       if (dir.indexOf('s') >= 0) h = snapV(s.y + s.h + dy, ev) - s.y;
       if (dir.indexOf('w') >= 0) { x = snapV(s.x + dx, ev); w = s.x + s.w - x; }
       if (dir.indexOf('n') >= 0) { y = snapV(s.y + dy, ev); h = s.y + s.h - y; }
+      const lines = [];
+      if (!ev.altKey) {
+        if (dir.indexOf('e') >= 0) { const b = bestSnap([x + w], targets.xs); if (b) { w += b.d; lines.push({ axis: 'v', at: b.at }); } }
+        if (dir.indexOf('w') >= 0) { const b = bestSnap([x], targets.xs); if (b) { x += b.d; w -= b.d; lines.push({ axis: 'v', at: b.at }); } }
+        if (dir.indexOf('s') >= 0) { const b = bestSnap([y + h], targets.ys); if (b) { h += b.d; lines.push({ axis: 'h', at: b.at }); } }
+        if (dir.indexOf('n') >= 0) { const b = bestSnap([y], targets.ys); if (b) { y += b.d; h -= b.d; lines.push({ axis: 'h', at: b.at }); } }
+      }
       if (w < 8) { if (dir.indexOf('w') >= 0) x = s.x + s.w - 8; w = 8; }
       if (h < 8) { if (dir.indexOf('n') >= 0) y = s.y + s.h - 8; h = 8; }
+      x = Math.round(x); y = Math.round(y); w = Math.round(w); h = Math.round(h);
+      const ddx = x - c.x, ddy = y - c.y, ddw = w - c.w, ddh = h - c.h;
       c.x = x; c.y = y; c.w = w; c.h = h;
+      if (isCont) {
+        /* children keep their place inside, and follow their Anchor */
+        if (ddx || ddy) WBLayout.moveWithChildren(Ed.form, c, ddx, ddy);
+        if (ddw || ddh) WBLayout.containerResized(Ed.form, c, ddw, ddh);
+        WBLayout.descendants(Ed.form, c.id).forEach(updateEl);
+      }
       updateEl(c);
+      drawSnaplines(lines);
       Ed.renderSelection();
       Ed.renderStatus();
     }, () => {
+      drawSnaplines([]);
       if (!moved) { if (pushed) Store.dropCheckpoint(Ed.form); return; }
       Store.save();
       Ed.refresh();
@@ -474,8 +540,13 @@
     track(e, (ev) => {
       moved = true;
       const z = (client.offsetWidth ? client.getBoundingClientRect().width / client.offsetWidth : Ed.zoom) || 1;
+      const ow = f.width, oh = f.height;
       f.width = Math.max(120, snapV(s.w + (ev.clientX - p0.x) / z, ev));
       f.height = Math.max(80, snapV(s.h + (ev.clientY - p0.y) / z, ev));
+      /* controls follow their Anchor and Dock, like resizing a window in WinForms */
+      WBLayout.anchorResize(f, null, null, f.width - ow, f.height - oh);
+      WBLayout.applyDocks(f);
+      f.controls.forEach(updateEl);
       form.style.width = f.width + 'px';
       client.style.height = f.height + 'px';
       Ed.renderStatus();
@@ -519,11 +590,28 @@
       c = C.create(type, x, y, f.controls.map((k) => k.name));
       if (props) Object.assign(c.props, props);
       const zs = f.controls.map((k) => k.z || 0);
-      c.z = C.TYPES[type].container ? (zs.length ? Math.min.apply(null, zs) - 1 : 0) : (zs.length ? Math.max.apply(null, zs) + 1 : 0);
+      c.z = zs.length ? Math.max.apply(null, zs) + 1 : 0;
       if (C.TYPES[type].nonVisual) { c.x = 0; c.y = 0; }
       c.x = U.clamp(c.x, 0, Math.max(0, f.width - 16));
       c.y = U.clamp(c.y, 0, Math.max(0, f.height - 16));
       f.controls.push(c);
+      WBLayout.assignParent(f, c, Ed.activePages);
+      /* A menu or status bar docks to an edge: make room instead of covering what is there */
+      const dock = c.props.dock;
+      if (!c.parent && (dock === 'Top' || dock === 'Bottom')) {
+        const others = f.controls.filter((k) => k !== c && !k.parent && WBLayout.isVisual(k));
+        const used = others.filter((k) => k.props.dock === dock).reduce((n, k) => n + k.h, 0);
+        if (dock === 'Top') {
+          /* push everything down together so the layout stays the same */
+          const free = others.filter((k) => !k.props.dock || k.props.dock === 'None');
+          if (free.some((k) => k.y < used + c.h)) {
+            free.forEach((k) => { k.y += c.h; WBLayout.moveWithChildren(f, k, 0, c.h); });
+            f.height += c.h;
+          }
+        } else {
+          f.height += c.h;
+        }
+      }
       Ed.sel = [c.id];
     });
     Ed.el.left.classList.remove('open');
@@ -533,6 +621,7 @@
   Ed.deleteSelected = function () {
     const ids = Ed.sel.slice();
     if (!ids.length) return;
+    ids.slice().forEach((id) => WBLayout.descendants(Ed.form, id).forEach((k) => { if (ids.indexOf(k.id) < 0) ids.push(k.id); }));
     Ed.change(() => { Ed.form.controls = Ed.form.controls.filter((c) => ids.indexOf(c.id) < 0); Ed.sel = []; });
     U.toast('Deleted ' + ids.length + ' control' + (ids.length > 1 ? 's' : '') + '. Ctrl+Z to undo.');
   };
@@ -553,10 +642,15 @@
       const taken = f.controls.map((c) => c.name);
       let z = f.controls.reduce((m, c) => Math.max(m, c.z || 0), 0);
       const ids = [];
+      const map = {};
+      list.forEach((src) => { map[src.id] = U.uid(); });
+      const added = [];
       list.forEach((src) => {
         if (!C.TYPES[src.type]) return;
         const c = U.clone(src);
-        c.id = U.uid();
+        c.id = map[src.id];
+        c.parent = src.parent && map[src.parent] ? map[src.parent] : src.parent;
+        added.push({ c, root: !(src.parent && map[src.parent]) });
         c.name = uniqueName(src.name, taken);
         taken.push(c.name);
         c.x = U.clamp(src.x + offset, 0, f.width - 8);
@@ -565,8 +659,9 @@
         c.events = {};
         c.locked = false;
         f.controls.push(c);
-        ids.push(c.id);
+        if (!(src.parent && map[src.parent])) ids.push(c.id);
       });
+      added.filter((a) => a.root).forEach((a) => WBLayout.assignParent(f, a.c, Ed.activePages));
       Ed.sel = ids;
     });
   };
@@ -574,7 +669,9 @@
   Ed.copy = function (cut) {
     const list = Ed.selected();
     if (!list.length) return;
-    Ed.clipboard = U.clone(list);
+    const all = list.slice();
+    list.forEach((c) => WBLayout.descendants(Ed.form, c.id).forEach((k) => { if (all.indexOf(k) < 0) all.push(k); }));
+    Ed.clipboard = U.clone(all);
     Ed.pasteCount = 0;
     const text = 'WEBBASIC:' + JSON.stringify(Ed.clipboard);
     try { navigator.clipboard.writeText(text).catch(() => {}); } catch (e) { /* not allowed */ }
@@ -587,7 +684,13 @@
     Ed.pasteCount++;
     Ed.pasteControls(list, GRID * 2 * Ed.pasteCount);
   };
-  Ed.duplicate = function () { const list = Ed.selected(); if (list.length) Ed.pasteControls(U.clone(list), GRID * 2); };
+  Ed.duplicate = function () {
+    const list = Ed.selected();
+    if (!list.length) return;
+    const all = list.slice();
+    list.forEach((c) => WBLayout.descendants(Ed.form, c.id).forEach((k) => { if (all.indexOf(k) < 0) all.push(k); }));
+    Ed.pasteControls(U.clone(all), GRID * 2);
+  };
 
   Ed.selectAll = function () { Ed.select(Ed.form.controls.map((c) => c.id)); };
 
@@ -595,7 +698,11 @@
     const list = Ed.selected().filter((c) => !c.locked);
     if (!list.length) return;
     Ed.change(() => list.forEach((c) => {
-      if (resize) { c.w = Math.max(8, c.w + dx); c.h = Math.max(8, c.h + dy); } else { c.x += dx; c.y += dy; }
+      if (resize) {
+        const ow = c.w, oh = c.h;
+        c.w = Math.max(8, c.w + dx); c.h = Math.max(8, c.h + dy);
+        if (WBLayout.isContainer(c)) WBLayout.containerResized(Ed.form, c, c.w - ow, c.h - oh);
+      } else { c.x += dx; c.y += dy; WBLayout.moveWithChildren(Ed.form, c, dx, dy); }
     }), { keepProps: false });
   };
 
@@ -623,6 +730,11 @@
     const p = list[0];
     const f = Ed.form;
     Ed.change(() => list.forEach((c) => {
+      const ox = c.x, oy = c.y;
+      alignOne(c);
+      if (c.x !== ox || c.y !== oy) WBLayout.moveWithChildren(f, c, c.x - ox, c.y - oy);
+    }));
+    function alignOne(c) {
       if (how === 'left') c.x = p.x;
       if (how === 'right') c.x = p.x + p.w - c.w;
       if (how === 'top') c.y = p.y;
@@ -633,7 +745,7 @@
       if (how === 'height') c.h = p.h;
       if (how === 'size') { c.w = p.w; c.h = p.h; }
       if (how === 'hcenter') c.x = Math.round(f.width / 2 - c.w / 2);
-    }));
+    }
   };
 
   /* ---------------- events / code ---------------- */
@@ -658,17 +770,7 @@
     Ed.codeTab = 'js'; Ed.codeScope = 'form';
     Ed.renderCode();
     renderBar();
-    const ta = $('.ed-code textarea', Ed.root);
-    if (ta) {
-      const m = ta.value.search(new RegExp('function\\s+' + h + '\\s*\\('));
-      if (m >= 0) {
-        const pos = ta.value.indexOf('{', m) + 4;
-        ta.focus();
-        ta.setSelectionRange(pos, pos);
-        const line = ta.value.slice(0, pos).split('\n').length;
-        ta.scrollTop = Math.max(0, (line - 3) * 20);
-      }
-    }
+    Ed.focusHandler(h);
   };
 
   /* ---------------- status ---------------- */
@@ -698,7 +800,7 @@
     if (mod && !e.shiftKey && k.toLowerCase() === 's') { e.preventDefault(); Ed.saveLocal(); return; }
     if (mod && e.shiftKey && k.toLowerCase() === 's') { e.preventDefault(); if (Store.project.repo) App.pushDialog(); else App.exportZip(); return; }
     if (k === 'F5' || (mod && e.shiftKey && k.toLowerCase() === 'm')) { e.preventDefault(); Ed.preview(k === 'F5' ? null : 'phone'); return; }
-    if (k === 'F7' && !e.shiftKey) { e.preventDefault(); Ed.codeOpen = true; Ed.codeTab = 'js'; Ed.renderCode(); const ta = $('.ed-code textarea', Ed.root); if (ta) ta.focus(); return; }
+    if (k === 'F7' && !e.shiftKey) { e.preventDefault(); Ed.codeOpen = true; Ed.codeTab = 'js'; Ed.renderCode(); if (Ed.codeCM) Ed.codeCM.focus(); else { const ta = $('.ed-code textarea', Ed.root); if (ta) ta.focus(); } return; }
     if (k === 'F7' && e.shiftKey) { e.preventDefault(); if (document.activeElement) document.activeElement.blur(); Ed.el.canvas.focus(); return; }
     if (k === 'F4') { e.preventDefault(); Ed.el.right.classList.add('open'); const i = $('.pgrid input, .pgrid select', Ed.el.right); if (i) i.focus(); return; }
     if (mod && (k === '/' || k === '?')) { e.preventDefault(); Ed.showShortcuts(); return; }
@@ -783,7 +885,10 @@
 
   /* ---------------- preview ---------------- */
   Ed.preview = function (device) {
-    const p = Store.project, f = Ed.form;
+    const p = Store.project;
+    let f = Ed.form;
+    let args = null;
+    let user = Ed.previewUser || null;
     const canLive = p.db.provider === 'supabase' || p.db.provider === 'firebase';
     let live = false;
     device = device || (window.innerWidth < 700 ? 'phone' : 'desktop');
@@ -801,7 +906,22 @@
       <div class="pv-stage"><iframe class="pv-frame" title="Form preview" sandbox="allow-scripts allow-modals allow-forms allow-popups"></iframe></div>
     </div>`);
     const frame = $('iframe', back);
-    function load() { frame.srcdoc = WBGen.previewDoc(f, p, { live }); }
+    function load() {
+      $('.pv-bar .t', back).textContent = 'Preview: ' + (f.title || f.name);
+      frame.srcdoc = WBGen.previewDoc(f, p, { live, user, args });
+    }
+    /* Form.open() and sign-in inside the preview talk to us */
+    function onMsg(e) {
+      if (e.source !== frame.contentWindow || !e.data || !e.data.wb) return;
+      if (e.data.wb === 'auth') { user = e.data.user || null; Ed.previewUser = user; }
+      if (e.data.wb === 'open') {
+        const next = p.forms.find((x) => x.name === e.data.name);
+        if (!next) { U.toast('There is no form named ' + e.data.name, 'bad'); return; }
+        f = next; args = e.data.args || null;
+        load();
+      }
+    }
+    window.addEventListener('message', onMsg);
     function setDevice(d) {
       device = d;
       frame.className = 'pv-frame ' + d;
@@ -809,7 +929,7 @@
       frame.style.height = d === 'desktop' ? 'calc(100vh - 110px)' : d === 'tablet' ? 'min(1024px, calc(100vh - 110px))' : 'min(844px, calc(100vh - 110px))';
       $$('[data-d]', back).forEach((b) => b.setAttribute('aria-pressed', b.dataset.d === d ? 'true' : 'false'));
     }
-    function close() { document.removeEventListener('keydown', onKey, true); back.remove(); }
+    function close() { document.removeEventListener('keydown', onKey, true); window.removeEventListener('message', onMsg); back.remove(); }
     function onKey(e) { if (e.key === 'Escape' || e.key === 'F5') { e.preventDefault(); if (e.key === 'F5') load(); else close(); } }
     back.addEventListener('click', (e) => {
       const d = e.target.closest('[data-d]');

@@ -9,6 +9,8 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="vendor/codemirror/codemirror.css">
+<link rel="stylesheet" href="vendor/codemirror/show-hint.css">
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
@@ -16,8 +18,22 @@
 <noscript><p style="padding:40px">WebBasic needs JavaScript turned on.</p></noscript>
 <script>window.WB_NO_AUTORUN = true;</script>
 <script src="vendor/jszip.min.js"></script>
+<script src="vendor/codemirror/codemirror.js"></script>
+<script src="vendor/codemirror/mode-xml.js"></script>
+<script src="vendor/codemirror/mode-javascript.js"></script>
+<script src="vendor/codemirror/mode-css.js"></script>
+<script src="vendor/codemirror/mode-htmlmixed.js"></script>
+<script src="vendor/codemirror/mode-clike.js"></script>
+<script src="vendor/codemirror/mode-php.js"></script>
+<script src="vendor/codemirror/mode-sql.js"></script>
+<script src="vendor/codemirror/show-hint.js"></script>
+<script src="vendor/codemirror/closebrackets.js"></script>
+<script src="vendor/codemirror/matchbrackets.js"></script>
+<script src="vendor/codemirror/active-line.js"></script>
+<script src="vendor/codemirror/comment.js"></script>
 <script src="js/util.js"></script>
 <script src="js/controls.js"></script>
+<script src="js/layoutmodel.js"></script>
 <script src="js/runtime.js"></script>
 <script src="js/generate.js"></script>
 <script src="js/store.js"></script>
@@ -26,6 +42,8 @@
 <script src="js/editor.js"></script>
 <script src="js/panels.js"></script>
 <script src="js/layout.js"></script>
+<script src="js/codeeditor.js"></script>
+<script src="js/wizard.js"></script>
 <script src="js/screens.js"></script>
 <script src="js/app.js"></script>
 </body>

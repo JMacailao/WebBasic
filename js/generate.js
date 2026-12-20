@@ -7,9 +7,19 @@
 
   const CDN = {
     supabase: '<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>',
-    firebase: '<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>\n<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>'
+    firebase: '<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>\n<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>',
+    firebaseAuth: '<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>'
   };
 
+  function authOn(p) { return !!(p.forms && p.forms.some((f) => f.requireSignIn)); }
+  function auth(p) { return Object.assign({ loginForm: 'LoginForm', allowSignUp: false, protectApi: true }, p.auth || {}); }
+  function bodyClass(f) { return 'wb-page' + (f.fillWindow ? ' wb-fill' : ''); }
+  function formClass(f) { return 'wb-form' + (f.showTitleBar === false ? ' no-frame' : '') + (f.requireSignIn ? ' wb-locked' : ''); }
+  function cdnFor(p, prov) {
+    if (prov === 'supabase') return CDN.supabase + '\n';
+    if (prov === 'firebase') return CDN.firebase + '\n' + (authOn(p) || p.forms.some((f) => f.name === auth(p).loginForm) ? CDN.firebaseAuth + '\n' : '');
+    return '';
+  }
   function isPhpDb(p) { return p.db && (p.db.provider === 'mariadb' || p.db.provider === 'xampp'); }
   function nativeMode(p) { return isPhpDb(p) && p.exportMode === 'php'; }
   function folder(p) { let f = (p.formsFolder == null ? 'forms/' : p.formsFolder).trim().replace(/^\/+/, ''); if (f && !f.endsWith('/')) f += '/'; return f; }
@@ -53,7 +63,7 @@
 .wb-titlebar i{width:44px;height:30px;line-height:30px;text-align:center;font-style:normal}
 .wb-titlebar i:last-child:hover{background:#c42b1c;color:#fff}
 .wb-client{position:relative;overflow:hidden}
-.wb-client>*{position:absolute;box-sizing:border-box;margin:0;font:inherit;color:inherit}
+.wb-client>*,.wb-grp>[id],.wb-pnl>[id],.wb-tabpage>[id]{position:absolute;box-sizing:border-box;margin:0;font:inherit;color:inherit}
 .wb-btn{background:#e1e1e1;border:1px solid #adadad;padding:0 6px;cursor:pointer;font:inherit;color:#000}
 .wb-btn:hover{background:#e5f1fb;border-color:#0078d7}
 .wb-btn:active{background:#cce4f7;border-color:#005499}
@@ -88,14 +98,55 @@ textarea.wb-txt{resize:none}
 .wb-mb-text{padding:18px 16px;white-space:pre-wrap;word-break:break-word}
 .wb-mb-buttons{display:flex;justify-content:flex-end;gap:8px;padding:10px 12px;background:#f0f0f0}
 .wb-mb-buttons .wb-btn{min-width:75px;height:26px}
+.wb-grp{border:0;background:transparent}
+.wb-grp::before{content:"";position:absolute;inset:7px 0 0 0;border:1px solid #c8c8c8;pointer-events:none;border-radius:inherit}
+.wb-grp-title{position:absolute;left:8px;top:0;padding:0 3px;line-height:14px;background:var(--wb-bg,#f0f0f0);z-index:1;white-space:nowrap}
+.wb-pnl{border:0;box-shadow:inset 0 0 0 1px #a0a0a0}.wb-pnl.no-border{box-shadow:none}
+.wb-tabs{background:transparent}
+.wb-tabhead{position:absolute;left:0;right:0;top:0;height:26px;display:flex;gap:2px;align-items:flex-end;overflow:hidden}
+.wb-tabhead button{height:24px;padding:0 12px;border:1px solid #c8c8c8;border-bottom:0;background:#e9e9e9;font:inherit;color:inherit;cursor:pointer;white-space:nowrap}
+.wb-tabhead button[aria-selected="true"]{height:26px;background:var(--wb-bg,#f0f0f0);position:relative;top:1px}
+.wb-tabpage{position:absolute;left:0;right:0;top:26px;bottom:0;box-shadow:inset 0 0 0 1px #c8c8c8}
+.wb-tabpage[hidden]{display:none}
+.wb-menu{display:flex;align-items:stretch;background:#f9f9f9;border-bottom:1px solid #e0e0e0;padding:0 2px;z-index:50;overflow:visible}
+.wb-menu-top{border:0;background:transparent;padding:0 10px;font:inherit;color:inherit;cursor:default}
+.wb-menu-top:hover,.wb-menu-top[aria-expanded="true"]{background:#cce8ff}
+.wb-menu-drop{position:absolute;min-width:180px;background:#fff;border:1px solid #c8c8c8;box-shadow:0 6px 18px rgba(0,0,0,.18);padding:3px 0;z-index:9000}
+.wb-menu-drop button{display:block;width:100%;text-align:left;border:0;background:transparent;padding:5px 24px;font:inherit;color:#000;cursor:default}
+.wb-menu-drop button:hover,.wb-menu-drop button:focus{background:#cce8ff;outline:none}
+.wb-menu-drop hr{border:0;border-top:1px solid #e0e0e0;margin:3px 2px}
+.wb-status{display:flex;align-items:center;gap:0;background:#f0f0f0;border-top:1px solid #d6d6d6;font-size:8.5pt;overflow:hidden}
+.wb-status span{padding:0 10px;border-right:1px solid #d6d6d6;white-space:nowrap}
+.wb-status span:last-child{border-right:0;flex:1}
+.wb-rtb{display:flex;flex-direction:column;background:#fff;border:1px solid #7a7a7a}
+.wb-rtb-bar{display:flex;gap:2px;padding:2px;border-bottom:1px solid #e0e0e0;background:#f7f7f7}
+.wb-rtb-bar button{min-width:26px;height:22px;border:1px solid transparent;background:transparent;font:inherit;cursor:pointer}
+.wb-rtb-bar button:hover{border-color:#c8c8c8;background:#fff}
+.wb-rtb-body{flex:1;overflow:auto;padding:4px 6px;outline:none}
+.wb-chart{background:#fff;border:1px solid #d6d6d6;overflow:hidden}
+.wb-chart svg{width:100%;height:100%}
+.wb-form.wb-locked .wb-client{visibility:hidden}
+.wb-fill{padding:0;display:block;background:#f0f0f0}
+.wb-fill .wb-form{width:auto!important;min-height:100vh;border:0;box-shadow:none;display:flex;flex-direction:column}
+.wb-fill .wb-titlebar i{display:none}
+.wb-fill .wb-client{flex:1;height:auto!important}
 @media (max-width:600px){
   .wb-page{padding:0;display:block;background:#f0f0f0}
   .wb-form{width:auto!important;border:0;box-shadow:none;font-size:16px}
   .wb-titlebar i{display:none}
   .wb-client{display:flex;flex-direction:column;gap:10px;padding:16px;height:auto!important;overflow:visible}
-  .wb-client>*{position:static!important;width:100%!important;height:auto!important;min-height:44px}
+  .wb-client>*,.wb-grp>[id],.wb-pnl>[id],.wb-tabpage>[id]{position:static!important;width:100%!important;height:auto!important;min-height:44px}
   .wb-lbl{min-height:0!important;white-space:normal;margin-bottom:-6px;font-weight:600}
-  .wb-grp,.wb-pnl{min-height:0!important;border:0;border-top:1px solid #c8c8c8;padding-top:6px}
+  .wb-grp,.wb-pnl,.wb-tabs,.wb-tabpage{display:flex;flex-direction:column;gap:10px;min-height:0!important;box-shadow:none}
+  .wb-grp{border-top:1px solid #c8c8c8;padding-top:6px}
+  .wb-grp::before{display:none}
+  .wb-grp-title,.wb-tabhead,.wb-tabpage{position:static!important}
+  .wb-grp-title{font-weight:600}
+  .wb-tabhead{height:auto;flex-wrap:wrap}
+  .wb-tabpage[hidden]{display:none}
+  .wb-menu{flex-wrap:wrap;min-height:40px}
+  .wb-menu-drop{position:fixed!important;left:8px!important;right:8px;min-width:0}
+  .wb-fill .wb-form{min-height:100vh}
   .wb-lst{min-height:120px!important}.wb-grid{min-height:160px!important;max-height:60vh}
   .wb-pic{min-height:160px!important}
   .wb-txt,.wb-cbo,.wb-lst,.wb-date,.wb-num{font-size:16px}
@@ -149,27 +200,42 @@ textarea.wb-txt{resize:none}
 
   /* ---------- per-form CSS ---------- */
   function formCss(f) {
+    const L = window.WBLayout;
     const sel = '#' + f.name;
+    const bg = f.backColor || '';
     const lines = [
       '/* ' + f.name + '.css - made by WebBasic */',
       '/* ===== GENERATED: rewritten by WebBasic on every save. Positions and styles from the designer. ===== */',
-      sel + '{width:' + f.width + 'px;' + (f.font && f.font !== 'Segoe UI' ? 'font-family:"' + f.font + '",sans-serif;' : '') + (f.fontSize && +f.fontSize !== 9 ? 'font-size:' + f.fontSize + 'pt;' : '') + (f.opacity && +f.opacity < 100 ? 'opacity:' + (f.opacity / 100) + ';' : '') + '}',
-      sel + ' .wb-client{height:' + f.height + 'px;' + (f.backColor ? 'background-color:' + f.backColor + ';' : '') + '}'
+      sel + '{width:' + f.width + 'px;' + (f.font && f.font !== 'Segoe UI' ? 'font-family:"' + f.font + '",sans-serif;' : '') + (f.fontSize && +f.fontSize !== 9 ? 'font-size:' + f.fontSize + 'pt;' : '') + (f.opacity && +f.opacity < 100 ? 'opacity:' + (f.opacity / 100) + ';' : '') + (bg ? '--wb-bg:' + bg + ';' : '') + '}',
+      sel + ' .wb-client{height:' + f.height + 'px;' + (bg ? 'background-color:' + bg + ';' : '') + '}'
     ].concat(formRadiusCss(f, sel));
-    const vis = visualControls(f);
-    vis.forEach((c, i) => {
-      const s = ['left:' + c.x + 'px', 'top:' + c.y + 'px', 'width:' + c.w + 'px', 'height:' + c.h + 'px', 'z-index:' + (i + 1)].concat(fontCss(c, f.font));
+    if (f.fillWindow) {
+      lines.push('/* Fills the browser window; the designer size is the smallest it gets */');
+      lines.push(sel + '{min-width:' + f.width + 'px}', sel + ' .wb-client{min-height:' + f.height + 'px}');
+    }
+    const groups = {};
+    visualControls(f).forEach((c) => { const k = (c.parent || '') + '|' + (c.page == null ? '' : c.page); (groups[k] = groups[k] || []).push(c); });
+    Object.keys(groups).forEach((k) => groups[k].forEach((c, i) => {
+      const s = L.rectCss(f, c).concat(['z-index:' + (i + 1)], fontCss(c, f.font));
+      if (L.isContainer(c) && c.props.backColor) s.push('--wb-bg:' + c.props.backColor);
       lines.push(sel + ' #' + c.name + '{' + s.join(';') + '}');
-    });
-    const order = phoneOrder(vis);
+    }));
     lines.push('', '/* Phone: controls stack top to bottom, left to right */', '@media (max-width:600px){');
-    order.forEach((c, i) => lines.push('  ' + sel + ' #' + c.name + '{order:' + (i + 1) + '}'));
+    Object.keys(groups).forEach((k) => phoneOrder(groups[k]).forEach((c, i) => lines.push('  ' + sel + ' #' + c.name + '{order:' + (i + 1) + '}')));
     lines.push('}', '', '/* ===== YOUR CSS: kept exactly as you write it ===== */', f.customCss || '');
     return lines.join('\n') + '\n';
   }
 
   function bodyControls(f, p, opts) {
-    return visualControls(f).map((c) => '    ' + C.html(c, Object.assign({ images: opts.images }, opts.ctlOpts || {}, opts.gridPhp && c.type === 'DataGridView' ? { gridPhp: opts.gridPhp[c.name] } : {}))).join('\n');
+    const L = window.WBLayout;
+    const one = (c, pad) => {
+      const o = Object.assign({ images: opts.images }, opts.ctlOpts || {}, opts.gridPhp && c.type === 'DataGridView' ? { gridPhp: opts.gridPhp[c.name] } : {});
+      if (C.TYPES[c.type].tabs) o.pages = (c.props.tabs || ['']).map((_, i) => '\n' + level(c.id, i, pad + '  ') + '\n' + pad);
+      else if (C.TYPES[c.type].container) { const inner = level(c.id, null, pad + '  '); o.inner = inner ? '\n' + inner + '\n' + pad : ''; }
+      return pad + C.html(c, o);
+    };
+    const level = (pid, page, pad) => L.children(f, pid, page).map((c) => one(c, pad)).join('\n');
+    return level(null, null, '    ');
   }
 
   function titleBar(f) {
@@ -186,7 +252,7 @@ textarea.wb-txt{resize:none}
   function formHtml(f, p) {
     const r = rel(p);
     const prov = p.db && p.db.provider;
-    const cdn = prov === 'supabase' ? CDN.supabase + '\n' : prov === 'firebase' ? CDN.firebase + '\n' : '';
+    const cdn = cdnFor(p, prov);
     return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -199,11 +265,11 @@ ${cdn}<script src="${r}config/config.js"></script>
 <script src="${r}common.js" defer></script>
 <script src="${esc(f.name)}.js" defer></script>
 </head>
-<body class="wb-page">
+<body class="${bodyClass(f)}">
 <!-- ===== YOUR HTML (top): kept exactly as you write it ===== -->
 ${f.customHtml || ''}
 <!-- ===== GENERATED: rewritten by WebBasic on every save ===== -->
-<div id="${esc(f.name)}" class="wb-form${f.showTitleBar === false ? ' no-frame' : ''}">
+<div id="${esc(f.name)}" class="${formClass(f)}">
 ${titleBar(f)}  <div class="wb-client">
 ${bodyControls(f, p, { images: imageMap(p, r) })}
   </div>
@@ -227,12 +293,17 @@ ${bodyControls(f, p, { images: imageMap(p, r) })}
         wiring.push('  WB.wire(' + c.name + ', \'' + ev + '\', typeof ' + h + ' === \'function\' ? ' + h + ' : null, \'' + (C.DOM_EVENT[ev] || ev.toLowerCase()) + '\');');
       });
     });
-    const loads = vis.filter((c) => c.type === 'DataGridView' && c.props.autoLoad && c.props.dataField && IDENT.test(c.props.dataField.split('.')[0]))
+    const loads = vis.filter((c) => (c.type === 'DataGridView' || c.type === 'Chart') && c.props.autoLoad && c.props.dataField && IDENT.test(c.props.dataField.split('.')[0]))
       .map((c) => '    ' + c.name + '.dataSource = await data.list(\'' + c.props.dataField.split('.')[0] + '\');');
     const loadH = (f.events && f.events.Load && IDENT.test(f.events.Load)) ? f.events.Load : null;
     const ready = [];
-    if (loads.length || loadH) {
+    if (loads.length || loadH || f.requireSignIn) {
       ready.push('  WB.ready(async function () {');
+      if (f.requireSignIn) {
+        const roles = String(f.roles || '').split(',').map((r) => r.trim()).filter((r) => /^[\w-]+$/.test(r));
+        ready.push('    if (!(await auth.require(' + JSON.stringify(roles) + '))) return;');
+        ready.push('    Form.el.classList.remove(\'wb-locked\');');
+      }
       loads.forEach((l) => ready.push(l));
       if (loadH) ready.push('    if (typeof ' + loadH + ' === \'function\') await ' + loadH + '(Form, {});');
       ready.push('  });');
@@ -280,6 +351,11 @@ ${ready.join('\n')}
     php.push('/* ===== GENERATED: rewritten by WebBasic on every save ===== */');
     php.push("require __DIR__ . '/" + r + "api/db.php';");
     php.push('session_start();');
+    if (f.requireSignIn) {
+      const roles = String(f.roles || '').split(',').map((x) => x.trim()).filter((x) => /^[\w-]+$/.test(x));
+      php.push("if (empty($_SESSION['user'])) { header('Location: " + auth(p).loginForm + ".php?next=" + f.name + "'); exit; }");
+      if (roles.length) php.push("if (!in_array($_SESSION['user']['role'] ?? '', [" + roles.map((x) => "'" + x + "'").join(', ') + "], true)) { http_response_code(403); exit('You do not have access to this page.'); }");
+    }
     php.push("if (empty($_SESSION['csrf'])) { $_SESSION['csrf'] = bin2hex(random_bytes(16)); }");
     php.push("function h($v) { return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8'); }");
     php.push("$msg = '';");
@@ -330,14 +406,14 @@ ${ready.join('\n')}
 <title>${esc(f.title || f.name)}</title>
 <link rel="stylesheet" href="${r}common.css">
 <link rel="stylesheet" href="${esc(f.name)}.css">
-<script>window.WB_CONFIG = { provider: 'php', apiBase: '${r}api' };</script>
+<script>window.WB_CONFIG = { provider: 'php', apiBase: '${r}api', ext: '.php', loginForm: '${auth(p).loginForm}' };</script>
 <script src="${r}common.js" defer></script>
 <script src="${esc(f.name)}.js" defer></script>
 </head>
-<body class="wb-page">
+<body class="${bodyClass(f)}">
 <!-- ===== YOUR HTML (top) ===== -->
 ${f.customHtml || ''}
-<form id="${esc(f.name)}" class="wb-form${f.showTitleBar === false ? ' no-frame' : ''}" method="post" action="">
+<form id="${esc(f.name)}" class="${formClass(f)}" method="post" action="">
   <input type="hidden" name="csrf" value="<?= h($_SESSION['csrf']) ?>">
   <input type="hidden" name="id" value="<?= h($row['id'] ?? '') ?>">
 ${titleBar(f)}  <div class="wb-client">
@@ -360,6 +436,9 @@ ${bodyControls(f, p, { images: imageMap(p, r), ctlOpts: { native: true }, gridPh
     else if (d.provider === 'firebase') cfg = { provider: 'firebase', firebase: Object.assign({ apiKey: 'YOUR-API-KEY', authDomain: 'your-app.firebaseapp.com', projectId: 'your-app', storageBucket: 'your-app.appspot.com', appId: 'YOUR-APP-ID' }, d.firebase || {}) };
     else if (isPhpDb(p)) cfg = { provider: 'php', apiBase: r + 'api' };
     else cfg = { provider: 'local' };
+    cfg.ext = nativeMode(p) ? '.php' : '.html';
+    cfg.loginForm = auth(p).loginForm;
+    cfg.allowSignUp = !!auth(p).allowSignUp;
     const note = d.provider === 'supabase'
       ? '/* Safe in the browser: the publishable (anon) key only works with Row Level Security turned on.\n   NEVER put the service_role key here. */\n'
       : d.provider === 'firebase'
@@ -417,7 +496,7 @@ try {
    Only the tables and columns listed below can be touched. Every query uses prepared statements. */
 header('Content-Type: application/json; charset=utf-8');
 require __DIR__ . '/db.php';
-
+${authOn(p) && auth(p).protectApi ? "session_start();\nif (empty($_SESSION['user'])) { http_response_code(401); echo json_encode(['ok' => false, 'error' => 'Please sign in first.']); exit; }\n" : ''}
 $allowed = [
 ${allowed}
 ];
@@ -469,24 +548,75 @@ try {
 `;
   }
 
+  function authPhp(p) {
+    return `<?php
+/* api/auth.php - made by WebBasic. Email + password sign-in with PHP sessions.
+   The first account created becomes admin. Passwords are stored with password_hash(). */
+header('Content-Type: application/json; charset=utf-8');
+session_set_cookie_params(['httponly' => true, 'samesite' => 'Lax']);
+session_start();
+require __DIR__ . '/db.php';
+const ALLOW_SIGN_UP = ${auth(p).allowSignUp ? 'true' : 'false'};
+
+function out($data, $code = 200) { http_response_code($code); echo json_encode($data); exit; }
+$action = $_GET['action'] ?? '';
+$in = json_decode(file_get_contents('php://input'), true) ?: [];
+
+try {
+  if ($action === 'me') out(['ok' => true, 'user' => $_SESSION['user'] ?? null]);
+  if ($action === 'logout') { $_SESSION = []; session_destroy(); out(['ok' => true]); }
+  if ($_SERVER['REQUEST_METHOD'] !== 'POST') out(['ok' => false, 'error' => 'Use POST'], 405);
+  $email = strtolower(trim((string)($in['email'] ?? '')));
+  $pass = (string)($in['password'] ?? '');
+  if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($pass) < 6) out(['ok' => false, 'error' => 'Type a valid email and a password of at least 6 characters.'], 400);
+  if ($action === 'login') {
+    $st = $pdo->prepare('SELECT id, email, password_hash, role FROM users WHERE email = ?');
+    $st->execute([$email]);
+    $u = $st->fetch();
+    if (!$u || !password_verify($pass, $u['password_hash'])) { usleep(300000); out(['ok' => false, 'error' => 'Wrong email or password.'], 401); }
+    session_regenerate_id(true);
+    $_SESSION['user'] = ['id' => (int)$u['id'], 'email' => $u['email'], 'role' => $u['role']];
+    out(['ok' => true, 'user' => $_SESSION['user']]);
+  }
+  if ($action === 'register') {
+    $count = (int)$pdo->query('SELECT COUNT(*) FROM users')->fetchColumn();
+    if ($count > 0 && !ALLOW_SIGN_UP) out(['ok' => false, 'error' => 'Sign up is turned off. Ask an admin for an account.'], 403);
+    $role = $count === 0 ? 'admin' : 'user';
+    $st = $pdo->prepare('INSERT INTO users (email, password_hash, role) VALUES (?, ?, ?)');
+    $st->execute([$email, password_hash($pass, PASSWORD_DEFAULT), $role]);
+    session_regenerate_id(true);
+    $_SESSION['user'] = ['id' => (int)$pdo->lastInsertId(), 'email' => $email, 'role' => $role];
+    out(['ok' => true, 'user' => $_SESSION['user']]);
+  }
+  out(['ok' => false, 'error' => 'Unknown action'], 400);
+} catch (PDOException $e) {
+  out(['ok' => false, 'error' => 'Database error. Check that the users table exists (see schema.sql).'], 500);
+}
+`;
+  }
+
   function mysqlType(kind) { return kind === 'bool' ? 'TINYINT(1) NOT NULL DEFAULT 0' : kind === 'number' ? 'DECIMAL(12,2) NULL' : kind === 'date' ? 'DATE NULL' : kind === 'longtext' ? 'TEXT NULL' : 'VARCHAR(255) NULL'; }
   function pgType(kind) { return kind === 'bool' ? 'boolean not null default false' : kind === 'number' ? 'numeric' : kind === 'date' ? 'date' : 'text'; }
 
   function schemaMysql(p) {
     const t = tables(p);
-    const names = Object.keys(t);
+    const names = Object.keys(t).filter((n) => n !== 'users' || !authOn(p));
+    const users = authOn(p) || p.forms.some((f) => f.name === auth(p).loginForm)
+      ? '\n-- Sign-in: the FIRST account created becomes admin. Others get the role "user" (change it here).\nCREATE TABLE IF NOT EXISTS `users` (\n  `id` INT AUTO_INCREMENT PRIMARY KEY,\n  `email` VARCHAR(190) NOT NULL UNIQUE,\n  `password_hash` VARCHAR(255) NOT NULL,\n  `role` VARCHAR(40) NOT NULL DEFAULT \'user\',\n  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;\n' : '';
+    if (users && !names.length) return '-- schema.sql - made by WebBasic. Run it once in phpMyAdmin (XAMPP) or your MariaDB/MySQL client.' + users;
     if (!names.length) return '-- schema.sql - made by WebBasic\n-- No tables yet. Set DataField on a control (for example customers.name) and save again.\n';
     return '-- schema.sql - made by WebBasic. Run it once in phpMyAdmin (XAMPP) or your MariaDB/MySQL client.\n' + names.map((n) => {
       const cols = Object.keys(t[n].columns).map((c) => '  `' + c + '` ' + mysqlType(t[n].columns[c]) + ',');
       return 'CREATE TABLE IF NOT EXISTS `' + n + '` (\n  `id` INT AUTO_INCREMENT PRIMARY KEY,\n' + cols.join('\n') + (cols.length ? '\n' : '') + '  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;\n';
-    }).join('\n');
+    }).join('\n') + users;
   }
 
   function schemaSupabase(p) {
     const t = tables(p);
     const names = Object.keys(t);
     if (!names.length) return '-- schema-supabase.sql - made by WebBasic\n-- No tables yet. Set DataField on a control (for example customers.name) and save again.\n';
-    return '-- schema-supabase.sql - made by WebBasic. Paste into Supabase > SQL Editor and run once.\n-- Row Level Security is turned ON. The sample policies below let anyone read and add rows:\n-- change them before real use (for example, only signed-in users).\n' + names.map((n) => {
+    const roleNote = authOn(p) ? '-- Sign-in uses Supabase Auth (email + password). Give someone a role with:\n--   update auth.users set raw_app_meta_data = raw_app_meta_data || \'{"role":"admin"}\' where email = \'you@example.com\';\n' : '';
+    return '-- schema-supabase.sql - made by WebBasic. Paste into Supabase > SQL Editor and run once.\n' + roleNote + '-- Row Level Security is turned ON. The sample policies below let anyone read and add rows:\n-- change them before real use (for example, only signed-in users).\n' + names.map((n) => {
       const cols = Object.keys(t[n].columns).map((c) => '  ' + c + ' ' + pgType(t[n].columns[c]) + ',');
       return 'create table if not exists public.' + n + ' (\n  id bigint generated always as identity primary key,\n' + cols.join('\n') + (cols.length ? '\n' : '') + '  created_at timestamptz default now()\n);\nalter table public.' + n + ' enable row level security;\n' +
         'create policy "' + n + ' read" on public.' + n + ' for select using (true);\n' +
@@ -502,6 +632,10 @@ try {
 service cloud.firestore {
   match /databases/{database}/documents {
 ${names.map((n) => '    match /' + n + '/{doc} {\n      allow read, write: if request.auth != null;\n    }').join('\n') || '    // No collections yet.'}
+    // Roles: users/{uid} holds { role: "admin" }. Each person may read only their own.
+    match /users/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+    }
   }
 }
 `;
@@ -613,7 +747,7 @@ ${isPhpDb(p) ? 'PHP files need a PHP server (XAMPP or a PHP host). GitHub Pages 
     const native = nativeMode(p);
     add('index.html', projectIndex(p));
     add('common.css', baseCss() + (p.commonCss ? '\n/* ===== YOUR SHARED CSS ===== */\n' + p.commonCss + '\n' : ''));
-    add('common.js', '/* common.js - made by WebBasic. The WebBasic runtime: controls, MessageBox, data helpers. */\n(' + WBRuntime.toString() + ')();\n' + (p.commonJs ? '\n/* ===== YOUR SHARED JS ===== */\n' + p.commonJs + '\n' : ''));
+    add('common.js', '/* common.js - made by WebBasic. The WebBasic runtime: controls, MessageBox, data, sign-in. */\nwindow.WBChartSvg = ' + C.chartSvg.toString() + ';\n(' + WBRuntime.toString() + ')();\n' + (p.commonJs ? '\n/* ===== YOUR SHARED JS ===== */\n' + p.commonJs + '\n' : ''));
     add('config/config.js', configJs(p));
     p.forms.forEach((f) => {
       if (native) add(fdir + f.name + '.php', formPhp(f, p));
@@ -625,6 +759,7 @@ ${isPhpDb(p) ? 'PHP files need a PHP server (XAMPP or a PHP host). GitHub Pages 
     if (isPhpDb(p)) {
       add('api/db.php', dbPhp());
       add('api/crud.php', crudPhp(p));
+      if (authOn(p) || p.forms.some((f) => f.name === auth(p).loginForm)) add('api/auth.php', authPhp(p));
       add('.env.example', envFile(p, true));
       if (opts.includeEnv) add('.env', envFile(p, false));
       add('.htaccess', htaccess());
@@ -658,16 +793,19 @@ ${isPhpDb(p) ? 'PHP files need a PHP server (XAMPP or a PHP host). GitHub Pages 
     opts = opts || {};
     const prov = p.db && p.db.provider;
     const live = opts.live && (prov === 'supabase' || prov === 'firebase');
-    const cfg = live ? configJs(p) : 'window.WB_CONFIG = { provider: "local" };';
-    const cdn = live ? (prov === 'supabase' ? CDN.supabase : CDN.firebase) : '';
+    const extra = { ext: '.html', loginForm: auth(p).loginForm, allowSignUp: true };
+    const cfg = (live ? configJs(p) : 'window.WB_CONFIG = { provider: "local" };') +
+      '\nwindow.WB_CONFIG = Object.assign(window.WB_CONFIG || {}, ' + JSON.stringify(extra) + ');' +
+      '\nwindow.WB_PREVIEW = true; window.WB_PREVIEW_USER = ' + JSON.stringify(opts.user || null) + '; window.WB_ARGS = ' + JSON.stringify(opts.args || null) + ';';
+    const cdn = live ? cdnFor(p, prov) : '';
     const js = formJs(f).replace(/<\/script/gi, '<\\/script');
     return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(f.title || f.name)}</title>
 <style>${baseCss()}\n${p.commonCss || ''}\n${formCss(f)}</style>
 ${cdn}<script>${cfg}<\/script>
-<script>${'(' + WBRuntime.toString() + ')();'}\n${(p.commonJs || '').replace(/<\/script/gi, '<\\/script')}<\/script>
-</head><body class="wb-page">
+<script>window.WBChartSvg = ${C.chartSvg.toString()};\n${'(' + WBRuntime.toString() + ')();'}\n${(p.commonJs || '').replace(/<\/script/gi, '<\\/script')}<\/script>
+</head><body class="${bodyClass(f)}">
 ${f.customHtml || ''}
-<div id="${esc(f.name)}" class="wb-form${f.showTitleBar === false ? ' no-frame' : ''}">
+<div id="${esc(f.name)}" class="${formClass(f)}">
 ${titleBar(f)}  <div class="wb-client">
 ${bodyControls(f, p, { images: imageMap(p, null) })}
   </div>
@@ -676,5 +814,5 @@ ${bodyControls(f, p, { images: imageMap(p, null) })}
 </body></html>`;
   }
 
-  window.WBGen = { formRadiusCss, ctlStyle: fontCss, baseCss, formCss, formHtml, formJs, formPhp, configJs, envFile, dbPhp, crudPhp, schemaMysql, schemaSupabase, firestoreRules, files, previewDoc, tables, folder, nativeMode, isPhpDb, projectFile };
+  window.WBGen = { authOn, auth, authPhp, formRadiusCss, ctlStyle: fontCss, baseCss, formCss, formHtml, formJs, formPhp, configJs, envFile, dbPhp, crudPhp, schemaMysql, schemaSupabase, firestoreRules, files, previewDoc, tables, folder, nativeMode, isPhpDb, projectFile };
 })();

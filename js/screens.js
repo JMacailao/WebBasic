@@ -253,6 +253,7 @@
         <button type="button" data-go="data">Data sources</button>
         <button type="button" data-go="github">GitHub sync</button>
         <button type="button" data-go="activity">Activity</button>
+        ${p.repo ? '<button type="button" data-a="history">History</button>' : ''}
         <button type="button" data-a="settings">Settings</button>
         <div class="who" style="margin-top:14px;padding:12px 10px;border-top:1px solid #d6d6d6;display:flex;gap:10px;align-items:center">${avatar()}<span class="small"><b style="display:block">${U.esc(GH.user ? GH.user.login : (GH.signedIn() ? 'Signed in' : 'Offline'))}</b><span class="muted">${p.repo ? U.esc(p.repo.name + ' · ' + (p.repo.branch || 'main')) : 'This device only'}</span></span></div>
         ${GH.signedIn() ? '<a href="#repo">Switch repo</a>' : '<a href="#signin">Connect GitHub</a>'}
@@ -300,6 +301,7 @@
       if (a === 'push') App.pushDialog();
       if (a === 'pages') App.enablePages();
       if (a === 'settings') App.settings();
+      if (a === 'history') App.history();
       if (a === 'signout') {
         if (GH.signedIn()) { if (!(await U.confirm('Sign out', 'Sign out of GitHub on this device? Your projects stay saved here.', 'Sign out'))) return; await GH.signOut(); }
         Store.project = null; U.pref.del('lastProject'); App.go('#signin');
@@ -324,7 +326,7 @@
         <b>${pending ? pending + ' file' + (pending === 1 ? '' : 's') + ' waiting to push' : 'Everything is on GitHub'}</b>
         ${ch.changed.slice(0, 6).map((f) => '<div class="muted" style="overflow-wrap:anywhere">' + U.esc(f.path) + '</div>').join('')}${ch.deletes.slice(0, 3).map((x) => '<div style="color:#a4262c">removed ' + U.esc(x) + '</div>').join('')}${pending > 9 ? '<div class="muted">and more…</div>' : ''}
       </div>
-      <div class="row"><button type="button" class="btn primary" data-a="push" ${pending ? '' : 'disabled'}>Save to GitHub</button><button type="button" class="btn" data-a="pull">Pull latest</button></div>`;
+      <div class="row"><button type="button" class="btn primary" data-a="push" ${pending ? '' : 'disabled'}>Save to GitHub</button><button type="button" class="btn" data-a="pull">Pull latest</button><button type="button" class="btn" data-a="history">History</button></div>`;
   }
 
   async function formAction(act, id) {

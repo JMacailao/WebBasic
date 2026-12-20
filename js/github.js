@@ -120,6 +120,12 @@
     return { sha: commit.sha, url: commit.html_url };
   };
 
+  /* Commits that changed one file, newest first */
+  GH.commits = async function (owner, repo, branch, path) {
+    const list = await GH.api('/repos/' + owner + '/' + repo + '/commits?per_page=40&sha=' + encodeURIComponent(branch || 'main') + (path ? '&path=' + encodeURIComponent(path) : ''));
+    return list.map((c) => ({ sha: c.sha, message: (c.commit.message || '').split('\n')[0], date: c.commit.author ? c.commit.author.date : '', author: c.author ? c.author.login : (c.commit.author ? c.commit.author.name : ''), url: c.html_url }));
+  };
+
   GH.pages = async function (owner, repo) {
     try { return await GH.api('/repos/' + owner + '/' + repo + '/pages'); } catch (e) { if (e.status === 404) return null; throw e; }
   };
