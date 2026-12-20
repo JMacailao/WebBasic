@@ -233,6 +233,22 @@
   /* =============== RIGHT: properties & events =============== */
   Ed.renderRight = function () {
     const R = Ed.el.right;
+    /* Remember where the list was scrolled and which field had focus, so a redraw does not jump to the top */
+    const oldBody = R.querySelector('.side-body');
+    const keepScroll = oldBody ? oldBody.scrollTop : 0;
+    const act = document.activeElement;
+    const keepFocus = act && R.contains(act) && act.id ? act.id : null;
+    Ed._rightRestore = () => {
+      const nb = R.querySelector('.side-body');
+      if (nb && keepScroll) nb.scrollTop = keepScroll;
+      if (keepFocus) { const el = document.getElementById(keepFocus); if (el && R.contains(el)) { try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); } } }
+    };
+    renderRightInner();
+    Ed._rightRestore();
+  };
+
+  function renderRightInner() {
+    const R = Ed.el.right;
     const f = Ed.form;
     const sel = Ed.selected();
     const prim = sel[0];
@@ -263,7 +279,7 @@
     if (!prim) formGrid(grid);
     else controlGrid(grid, sel);
     foot.textContent = prim && prim.props.dataField ? 'Bound to ' + prim.props.dataField : prim ? 'Changes show on the form right away.' : 'Nothing selected: these are the form\'s properties.';
-  };
+  }
 
   function alignBar(sel) {
     const bar = U.el('<div class="align-bar" role="toolbar" aria-label="Arrange"></div>');

@@ -260,9 +260,9 @@
     const visual = ctrls.filter((c) => !C.TYPES[c.type].nonVisual);
     const tray = ctrls.filter((c) => C.TYPES[c.type].nonVisual);
     stage.innerHTML = `
-      <div class="wb-form${f.showTitleBar === false ? ' no-frame' : ''}" style="width:${f.width}px;${f.font && f.font !== 'Segoe UI' ? 'font-family:\'' + U.esc(f.font) + '\',sans-serif;' : ''}${f.fontSize && +f.fontSize !== 9 ? 'font-size:' + f.fontSize + 'pt;' : ''}${f.opacity < 100 ? 'opacity:' + f.opacity / 100 + ';' : ''}">
-        ${f.showTitleBar === false ? '' : '<div class="wb-titlebar" data-form="1"><span>' + U.esc(f.title || f.name) + '</span><i aria-hidden="true">&#8211;</i><i aria-hidden="true">&#9633;</i><i aria-hidden="true">&#10005;</i></div>'}
-        <div class="wb-client${Ed.grid ? ' grid-on' : ''}${Ed.placing ? ' placing' : ''}" style="height:${f.height}px;${f.backColor ? 'background-color:' + U.esc(f.backColor) + ';' : ''}"></div>
+      <div class="wb-form${f.showTitleBar === false ? ' no-frame' : ''}" style="width:${f.width}px;${f.font && f.font !== 'Segoe UI' ? 'font-family:\'' + U.esc(f.font) + '\',sans-serif;' : ''}${f.fontSize && +f.fontSize !== 9 ? 'font-size:' + f.fontSize + 'pt;' : ''}${f.opacity < 100 ? 'opacity:' + f.opacity / 100 + ';' : ''}${+f.radius > 0 ? 'border-radius:' + Math.round(+f.radius) + 'px;' : ''}">
+        ${f.showTitleBar === false ? '' : '<div class="wb-titlebar" data-form="1"' + (+f.radius > 0 ? ' style="border-radius:' + Math.round(+f.radius) + 'px ' + Math.round(+f.radius) + 'px 0 0"' : '') + '><span>' + U.esc(f.title || f.name) + '</span><i aria-hidden="true">&#8211;</i><i aria-hidden="true">&#9633;</i><i aria-hidden="true">&#10005;</i></div>'}
+        <div class="wb-client${Ed.grid ? ' grid-on' : ''}${Ed.placing ? ' placing' : ''}" style="height:${f.height}px;${f.backColor ? 'background-color:' + U.esc(f.backColor) + ';' : ''}${+f.radius > 0 ? 'border-radius:' + (f.showTitleBar === false ? Math.round(+f.radius) + 'px ' + Math.round(+f.radius) + 'px ' : '0 0 ') + Math.round(+f.radius) + 'px ' + Math.round(+f.radius) + 'px;' : ''}"></div>
       </div>
       <div class="ed-tray"></div>`;
     const client = $('.wb-client', stage);

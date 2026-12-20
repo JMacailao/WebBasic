@@ -113,6 +113,7 @@ textarea.wb-txt{resize:none}
     if (p.italic) out.push('font-style:italic');
     if (p.foreColor) out.push('color:' + p.foreColor);
     if (p.backColor) out.push('background-color:' + p.backColor);
+    if (+p.radius > 0) out.push('border-radius:' + Math.round(+p.radius) + 'px');
     if (p.opacity != null && +p.opacity < 100) out.push('opacity:' + (Math.round(+p.opacity) / 100));
     if (c.type === 'Label' && p.textAlign && p.textAlign !== 'left') out.push('justify-content:' + (p.textAlign === 'center' ? 'center' : 'flex-end'));
     if (p.visible === false) out.push('display:none');
@@ -134,6 +135,18 @@ textarea.wb-txt{resize:none}
     return rows.reduce((out, r) => out.concat(r.items.sort((a, b) => a.x - b.x)), []);
   }
 
+  /* Rounded form corners: round the frame, the title bar's top and the client's bottom (no overflow:hidden, so nothing gets cut) */
+  function formRadiusCss(f, sel) {
+    const r = Math.round(+f.radius || 0);
+    if (r <= 0) return [];
+    const top = f.showTitleBar === false;
+    return [
+      sel + '{border-radius:' + r + 'px}',
+      sel + ' .wb-titlebar{border-radius:' + r + 'px ' + r + 'px 0 0}',
+      sel + ' .wb-client{border-radius:' + (top ? r + 'px ' + r + 'px ' : '0 0 ') + r + 'px ' + r + 'px}'
+    ];
+  }
+
   /* ---------- per-form CSS ---------- */
   function formCss(f) {
     const sel = '#' + f.name;
@@ -142,7 +155,7 @@ textarea.wb-txt{resize:none}
       '/* ===== GENERATED: rewritten by WebBasic on every save. Positions and styles from the designer. ===== */',
       sel + '{width:' + f.width + 'px;' + (f.font && f.font !== 'Segoe UI' ? 'font-family:"' + f.font + '",sans-serif;' : '') + (f.fontSize && +f.fontSize !== 9 ? 'font-size:' + f.fontSize + 'pt;' : '') + (f.opacity && +f.opacity < 100 ? 'opacity:' + (f.opacity / 100) + ';' : '') + '}',
       sel + ' .wb-client{height:' + f.height + 'px;' + (f.backColor ? 'background-color:' + f.backColor + ';' : '') + '}'
-    ];
+    ].concat(formRadiusCss(f, sel));
     const vis = visualControls(f);
     vis.forEach((c, i) => {
       const s = ['left:' + c.x + 'px', 'top:' + c.y + 'px', 'width:' + c.w + 'px', 'height:' + c.h + 'px', 'z-index:' + (i + 1)].concat(fontCss(c, f.font));
@@ -663,5 +676,5 @@ ${bodyControls(f, p, { images: imageMap(p, null) })}
 </body></html>`;
   }
 
-  window.WBGen = { ctlStyle: fontCss, baseCss, formCss, formHtml, formJs, formPhp, configJs, envFile, dbPhp, crudPhp, schemaMysql, schemaSupabase, firestoreRules, files, previewDoc, tables, folder, nativeMode, isPhpDb, projectFile };
+  window.WBGen = { formRadiusCss, ctlStyle: fontCss, baseCss, formCss, formHtml, formJs, formPhp, configJs, envFile, dbPhp, crudPhp, schemaMysql, schemaSupabase, firestoreRules, files, previewDoc, tables, folder, nativeMode, isPhpDb, projectFile };
 })();
