@@ -323,6 +323,7 @@
     }
   };
 
+  Ed.updateEl = (c) => updateEl(c);
   function updateEl(c) {
     const el = $('.wb-client > [data-id="' + c.id + '"]', Ed.el.stage);
     if (el) el.setAttribute('style', styleFor(c, Ed.form));

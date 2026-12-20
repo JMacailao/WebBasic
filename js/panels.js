@@ -329,11 +329,12 @@
     }).join('');
   }
 
-  function bindRows(grid, defs, prefix, apply) {
+  /* live(d, value): fast preview while a color is being dragged; commit(d): once when it is let go */
+  function bindRows(grid, defs, prefix, apply, live, commit) {
     defs.forEach((d, i) => {
       const el = $('#' + prefix + i, grid);
       if (!el) return;
-      const ev = (d.type === 'text' || d.type === 'list' || d.type === 'textarea' || d.type === 'name') ? 'change' : 'input';
+      const ev = (d.type === 'text' || d.type === 'list' || d.type === 'textarea' || d.type === 'name' || d.type === 'color') ? 'change' : 'input';
       el.addEventListener(ev, () => {
         if (d.type === 'image' && el.value === '__upload') {
           const inp = U.el('<input type="file" accept="image/*" class="sr">');
@@ -355,11 +356,52 @@
         el.addEventListener('change', () => Ed.renderCodeSoon());
       }
       const pick = $('#' + prefix + i + '_c', grid);
-      if (pick) pick.addEventListener('input', () => { el.value = pick.value; apply(d, el, el); });
+      if (pick) {
+        /* Dragging in the color picker: one undo step, the canvas updates once per frame,
+           and the panel is NOT redrawn (redrawing would close or reset the picker). */
+        let started = false;
+        pick.addEventListener('input', () => {
+          if (!started) { Store.checkpoint(Ed.form); started = true; }
+          el.value = pick.value;
+          live(d, pick.value);
+        });
+        pick.addEventListener('change', () => {
+          started = false;
+          el.value = pick.value;
+          live(d, pick.value);
+          commit(d);
+        });
+      }
     });
   }
 
   const P = (key, label, group, type, extra) => Object.assign({ key, label, group, type }, extra || {});
+
+  /* Redraw only what a color changes, at most once per animation frame */
+  let liveFrame = 0, liveList = null;
+  function liveCanvas(list) {
+    liveList = list || null;
+    if (liveFrame) return;
+    liveFrame = requestAnimationFrame(() => {
+      liveFrame = 0;
+      if (liveList) liveList.forEach((c) => Ed.updateEl(c));
+      else {
+        const f = Ed.form, client = $('.ed-stage .wb-client', Ed.root);
+        if (client) client.style.backgroundColor = f.backColor || '';
+      }
+    });
+  }
+  function commitLive() {
+    Store.save();
+    Ed.renderCodeSoon();
+    Ed.renderStatus();
+  }
+  function validColor(v) {
+    const s = new Option().style;
+    s.color = '';
+    s.color = v;
+    return s.color !== '';
+  }
 
   function formGrid(grid) {
     const f = Ed.form;
@@ -367,6 +409,7 @@
     grid.innerHTML = rowsHtml(defs, (d) => f[d.key], 'fp');
     bindRows(grid, defs, 'fp', (d, el) => {
       const val = typeof el === 'string' ? el : readValue(d, el, f[d.key]);
+      if (d.type === 'color' && val && !validColor(val)) { U.toast('Use a color like #0067c0, red or rgb(0,103,192).', 'bad'); Ed.renderRight(); return; }
       if (d.key === 'name') {
         const n = String(val).trim();
         if (n === f.name) return;
@@ -382,7 +425,7 @@
         Store.save(); Ed.renderCanvas(); return;
       }
       Ed.change(() => { f[d.key] = val; }, { keepProps: d.type !== 'bool' && d.type !== 'select' });
-    });
+    }, (d, v) => { f[d.key] = v; liveCanvas(); }, commitLive);
   }
 
   function controlGrid(grid, sel) {
@@ -405,13 +448,14 @@
         const v = $('#' + el.id, grid); if (v && v.nextElementSibling) v.nextElementSibling.textContent = val + '%';
         Store.save(); Ed.renderCanvas(); return;
       }
+      if (d.type === 'color' && val && !validColor(val)) { U.toast('Use a color like #0067c0, red or rgb(0,103,192).', 'bad'); Ed.renderRight(); return; }
       if (d.key === 'dataField' && val && !/^[A-Za-z_]\w*(\.[A-Za-z_]\w*)?$/.test(val)) { U.toast('DataField looks like table.column, for example customers.name', 'bad'); Ed.renderRight(); return; }
       Ed.change(() => sel.forEach((c) => {
         if (d.key === 'locked') c.locked = val;
         else if (d.key === 'x' || d.key === 'y' || d.key === 'w' || d.key === 'h') c[d.key] = Math.max(d.key === 'w' || d.key === 'h' ? 8 : -9999, Math.round(val));
         else if (c.props[d.key] !== undefined || C.propsFor(c.type).some((x) => x.key === d.key)) c.props[d.key] = val;
-      }), { keepProps: d.type === 'text' || d.type === 'number' || d.type === 'list' || d.type === 'textarea' });
-    });
+      }), { keepProps: d.type === 'text' || d.type === 'number' || d.type === 'list' || d.type === 'textarea' || d.type === 'color' });
+    }, (d, v) => { sel.forEach((c) => { c.props[d.key] = v; }); liveCanvas(sel); }, commitLive);
   }
 
   function renameControl(c, n) {
