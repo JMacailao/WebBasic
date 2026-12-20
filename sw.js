@@ -1,6 +1,6 @@
 /* WebBasic service worker: keeps the app working offline.
    Bump VERSION whenever app files change so users get the new version. */
-const VERSION = 'webbasic-v1.2.0';
+const VERSION = 'webbasic-v1.3.0';
 const FILES = [
   './',
   'index.html',
