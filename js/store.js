@@ -74,7 +74,7 @@
   };
 
   Store.normalizeForm = function (f) {
-    const form = Object.assign({ id: U.uid(), name: 'Form1', title: 'Form1', width: 540, height: 400, backColor: '', font: 'Segoe UI', fontSize: 9, opacity: 100, radius: 0, showTitleBar: true, fillWindow: false, requireSignIn: false, roles: '', controls: [], events: {}, customHtml: '', customCss: '', code: '', phpCode: '' }, f);
+    const form = Object.assign({ id: U.uid(), name: 'Form1', title: 'Form1', width: 540, height: 400, backColor: '', pageBg: '', pageFg: '', font: 'Segoe UI', fontSize: 9, opacity: 100, radius: 0, showTitleBar: true, fillWindow: false, requireSignIn: false, roles: '', controls: [], events: {}, customHtml: '', customCss: '', code: '', phpCode: '' }, f);
     form.controls = (form.controls || []).map((c) => {
       const def = C.TYPES[c.type];
       if (!def) return null;

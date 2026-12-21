@@ -3,6 +3,9 @@
   'use strict';
   const C = window.WBControls;
   const esc = U.esc;
+  const HEX = /^#[0-9a-fA-F]{6}$/; /* a #rrggbb color */
+  /* any color CSS accepts (#0067c0, red, rgb(0,103,192)), and nothing that could break out of the rule */
+  function cssColor(v) { v = String(v || '').trim(); if (!v || /[;{}<>\\]/.test(v)) return ''; const st = new Option().style; st.color = v; return st.color ? v : ''; }
   const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
   const CDN = {
@@ -411,6 +414,12 @@ dialog.wb-tag::backdrop{background:rgba(0,0,0,.35)}
       sel + '{width:' + f.width + 'px;' + (f.font && f.font !== 'Segoe UI' ? 'font-family:"' + f.font + '",sans-serif;' : '') + (f.fontSize && +f.fontSize !== 9 ? 'font-size:' + f.fontSize + 'pt;' : '') + (f.opacity && +f.opacity < 100 ? 'opacity:' + (f.opacity / 100) + ';' : '') + (bg ? '--wb-bg:' + bg + ';' : '') + '}',
       sel + ' .wb-client{height:' + f.height + 'px;' + (bg ? 'background-color:' + bg + ';' : '') + '}'
     ].concat(formRadiusCss(f, sel));
+    /* Properties > Page background / text color: this page's whole window (wins over Settings) */
+    const pv = [];
+    const pbg = cssColor(f.pageBg), pfg = cssColor(f.pageFg);
+    if (pbg) pv.push('--s-bg:' + pbg, 'background-color:' + pbg);
+    if (pfg) pv.push('--s-fg:' + pfg, 'color:' + pfg);
+    if (pv.length) lines.push('body.wb-page,body.wb-page.wb-site{' + pv.join(';') + '}');
     if (f.fillWindow) {
       lines.push('/* Fills the browser window; the designer size is the smallest it gets */');
       lines.push(sel + '{min-width:' + f.width + 'px}', sel + ' .wb-client{min-height:' + f.height + 'px}');
@@ -454,7 +463,6 @@ dialog.wb-tag::backdrop{background:rgba(0,0,0,.35)}
 
   /* ---------- website look: a header with a menu of every page, and a footer ---------- */
   /* Website colors from Settings (empty = the theme's own) */
-  const HEX = /^#[0-9a-fA-F]{6}$/;
   function siteColorsCss(p) {
     const v = [];
     if (HEX.test(p.siteBg || '')) v.push('--s-bg:' + p.siteBg);
