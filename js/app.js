@@ -204,6 +204,7 @@
       <div class="field"><label class="lbl" for="stFolder">Folder for forms</label><input id="stFolder" class="fld" value="${U.esc(p.formsFolder)}"><div class="hint">Usually forms/. Leave empty to put forms at the top of the repo.</div></div>
       <label class="check"><input type="checkbox" id="stPwa"${p.pwa ? ' checked' : ''}><span>Make the exported forms installable as an app (PWA)</span></label>
       <label class="check"><input type="checkbox" id="stSite"${p.siteLook !== false ? ' checked' : ''}><span>Show the pages as a website (menu at the top, home page, footer)</span></label>
+      <div class="field" style="margin-top:14px"><label class="lbl" for="stStart">Start page (what the site opens first)</label><select id="stStart" class="fld" style="max-width:320px"><option value="">Home page with a link to every page</option>${p.forms.map((f) => '<option value="' + U.esc(f.id) + '"' + (f.id === p.startPage ? ' selected' : '') + '>' + U.esc(f.title && f.title !== f.name ? f.title + ' (' + f.name + ')' : f.name) + '</option>').join('')}</select><div class="hint">Pick a page and index.html opens straight to it.</div></div>
       <div class="field" style="margin-top:14px"><label class="lbl" for="stCur">Money sign for your app</label><input id="stCur" class="fld" style="max-width:140px" value="${U.esc(p.currency || '')}" placeholder="for example ₱, $ or €"><div class="hint">Used by reports and the POS template. Leave empty for none.</div></div>
       <h3 style="font-size:14px;margin:18px 0 6px">WebBasic look</h3>
       <div class="field"><label class="lbl" for="stTheme">Appearance</label><select id="stTheme" class="fld" style="max-width:240px">${[['light', 'Light'], ['dark', 'Dark'], ['auto', 'Match my device']].map((o) => '<option value="' + o[0] + '"' + (App.appTheme() === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('')}</select></div>
@@ -225,12 +226,13 @@
         App.go('#signin');
       }
     };
-    const res = await U.dialog({ title: 'Settings', node, width: 520, buttons: [{ label: 'Cancel', value: null }, { label: 'Save', primary: true, value: (b) => ({ name: $('#stName', b).value.trim(), folder: $('#stFolder', b).value.trim(), pwa: $('#stPwa', b).checked, site: $('#stSite', b).checked, currency: $('#stCur', b).value.trim(), theme: $('#stTheme', b).value }) }] });
+    const res = await U.dialog({ title: 'Settings', node, width: 520, buttons: [{ label: 'Cancel', value: null }, { label: 'Save', primary: true, value: (b) => ({ name: $('#stName', b).value.trim(), folder: $('#stFolder', b).value.trim(), pwa: $('#stPwa', b).checked, site: $('#stSite', b).checked, start: $('#stStart', b).value, currency: $('#stCur', b).value.trim(), theme: $('#stTheme', b).value }) }] });
     if (!res || !Store.project) return;
     p.name = res.name || p.name;
     p.formsFolder = res.folder;
     p.pwa = res.pwa;
     p.siteLook = res.site;
+    p.startPage = res.start;
     p.currency = res.currency.slice(0, 6);
     App.setAppTheme(res.theme);
     await Store.saveNow();

@@ -23,6 +23,7 @@
       exportMode: 'js',
       pwa: true,
       siteLook: true,
+      startPage: '',
       db: { provider: 'none', supabaseUrl: '', supabaseKey: '', firebase: { apiKey: '', authDomain: '', projectId: '', storageBucket: '', appId: '' }, mysql: { host: 'localhost', port: '3306', name: 'webbasic', user: 'root' } },
       repo: null,
       forms: [],
@@ -50,6 +51,7 @@
     out.auth = Object.assign({ loginForm: 'LoginForm', allowSignUp: false, protectApi: true }, p.auth || {});
     out.theme = ['classic', 'win11', 'dark'].indexOf(p.theme) >= 0 ? p.theme : 'classic';
     out.siteLook = p.siteLook !== false;
+    out.startPage = typeof p.startPage === 'string' ? p.startPage : '';
     out.currency = typeof p.currency === 'string' ? p.currency : '';
     out.extraTables = p.extraTables && typeof p.extraTables === 'object' ? p.extraTables : {};
     out.reports = (Array.isArray(p.reports) ? p.reports : []).map(Store.normalizeReport);
