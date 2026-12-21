@@ -51,6 +51,9 @@
     out.currency = typeof p.currency === 'string' ? p.currency : '';
     out.extraTables = p.extraTables && typeof p.extraTables === 'object' ? p.extraTables : {};
     out.reports = (Array.isArray(p.reports) ? p.reports : []).map(Store.normalizeReport);
+    /* where WebBasic's files live in the repo, and repo files it must not replace */
+    out.repoFolder = typeof p.repoFolder === 'string' && /^([A-Za-z0-9._-]+\/)*$/.test(p.repoFolder) && !/(^|\/)\.\.?\//.test(p.repoFolder) ? p.repoFolder : '';
+    out.keepRepoFiles = Array.isArray(p.keepRepoFiles) ? p.keepRepoFiles.filter((x) => ['index.html', 'README.md', '.gitignore'].indexOf(x) >= 0) : [];
     return out;
   };
 

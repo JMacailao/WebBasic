@@ -192,7 +192,7 @@
           <div style="padding-left:16px">.gitignore <span class="c">keeps .env private</span></div>
           <div style="padding-left:16px">webbasic.json <span class="c">project file</span></div>
           <div style="padding-left:16px">README.md</div>
-          <p style="font:13px/1.5 var(--font);color:#c9d1d9;margin:12px 0 0">In an existing repo, WebBasic only writes its own files. Your other files stay as they are.</p>
+          <p style="font:13px/1.5 var(--font);color:#c9d1d9;margin:12px 0 0">In an existing repo, WebBasic never replaces your files without asking you first.</p>
         </aside></div>
       </main>`;
     const box = $('#repoBox', root);
@@ -232,13 +232,24 @@
         const pk = $('#rpPick', box);
         pk.innerHTML = '<p class="small muted" style="margin:12px 0">Checking ' + U.esc(pick.full_name) + '…</p>';
         let branches = [pick.default_branch || 'main'];
-        let has = false;
+        let has = false, found = null, mine = [];
         try {
           branches = await GH.branches(pick.owner.login, pick.name);
-          has = !!(await GH.getFile(pick.owner.login, pick.name, 'webbasic.json', pick.default_branch));
+          found = await Sync.find(pick.owner.login, pick.name, pick.default_branch);
+          has = found != null;
+          if (!has) {
+            /* files of yours that WebBasic would otherwise write over */
+            const t = await GH.tree(pick.owner.login, pick.name, pick.default_branch);
+            const ours = ['index.html', 'README.md', '.gitignore', 'common.js', 'common.css', 'config/config.js', 'sw.js', 'manifest.webmanifest', '.htaccess', 'schema.sql', 'api/crud.php', 'api/db.php', 'api/auth.php'];
+            mine = Object.keys(t.files).filter((x) => ours.indexOf(x) >= 0 || /^forms\//.test(x));
+          }
         } catch (err) { /* empty repo or no access */ }
         if (!branches.length) branches = [pick.default_branch || 'main'];
-        pk.innerHTML = `<div style="margin-top:14px;padding:10px 12px;border-radius:6px;background:${has ? '#dff6dd' : '#fff4ce'};color:${has ? '#0f5f0f' : '#6b3d00'};font-size:13.5px">${has ? 'This repo already has a WebBasic project. Your forms open as they are.' : 'This repo has no WebBasic project yet. WebBasic adds its files in one commit and leaves your other files alone.'}</div>
+        const shown = mine.slice(0, 5).map((x) => '<code>' + U.esc(x) + '</code>').join(', ') + (mine.length > 5 ? ' and ' + (mine.length - 5) + ' more' : '');
+        const note = has ? 'This repo already has a WebBasic project' + (found ? ' in the <code>' + U.esc(found) + '</code> folder' : '') + '. Your forms open as they are.'
+          : mine.length ? 'This repo already has ' + shown + '. WebBasic will not replace your files: before the first save it asks whether to put its files in their own folder or keep yours.'
+            : 'This repo has no WebBasic project yet. WebBasic adds its files in one commit and leaves your other files alone.';
+        pk.innerHTML = `<div style="margin-top:14px;padding:10px 12px;border-radius:6px;background:${has || !mine.length ? 'var(--ok-bg)' : 'var(--warn-bg)'};color:${has || !mine.length ? 'var(--ok)' : 'var(--warn)'};font-size:13.5px">${note}</div>
           <div class="grid2" style="margin-top:12px"><div class="field"><label class="lbl" for="rpBranch">Branch</label><select id="rpBranch" class="fld">${branches.map((x) => '<option' + (x === pick.default_branch ? ' selected' : '') + '>' + U.esc(x) + '</option>').join('')}</select></div>
           <div class="field"><label class="lbl" for="rpFolder">Folder for forms</label><input id="rpFolder" class="fld" value="forms/"${has ? ' disabled' : ''}></div></div>
           ${has ? '' : dbSel + '<label class="check"><input type="checkbox" id="rpPages"><span>Turn on GitHub Pages</span></label>'}
@@ -374,7 +385,7 @@
         <div><div class="muted">Repository</div><a href="https://github.com/${U.esc(r.owner + '/' + r.name)}" target="_blank" rel="noopener" style="font-weight:600;overflow-wrap:anywhere">${U.esc(r.owner + '/' + r.name)}</a></div>
         <div><div class="muted">Branch</div><b>${U.esc(r.branch || 'main')}</b></div>
         <div><div class="muted">Last push</div><b>${U.timeAgo(p.sync.lastPushAt)}</b></div>
-        <div><div class="muted">GitHub Pages</div>${r.pagesUrl ? '<a href="' + U.esc(r.pagesUrl) + '" target="_blank" rel="noopener">Open site</a>' : '<button type="button" class="btn sm" data-a="pages">Turn on</button>'}</div>
+        <div><div class="muted">GitHub Pages</div>${r.pagesUrl ? '<a href="' + U.esc(r.pagesUrl.replace(/\/?$/, '/') + (p.repoFolder || '')) + '" target="_blank" rel="noopener">Open site</a>' : '<button type="button" class="btn sm" data-a="pages">Turn on</button>'}</div>
       </div>
       <div style="background:var(--panel2);border-radius:6px;padding:10px 12px;font-size:13px;margin-bottom:12px">
         <b>${pending ? pending + ' file' + (pending === 1 ? '' : 's') + ' waiting to push' : 'Everything is on GitHub'}</b>

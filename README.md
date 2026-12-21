@@ -78,6 +78,7 @@ It's plain HTML, CSS and JavaScript with no build step. It runs from GitHub Page
 
 **GitHub**
 - Create a new repo or use an existing one; starter files go in as one commit
+- In a repo you already have, WebBasic never replaces your files without asking. If it would (for example your own `index.html`, `README.md` or `.gitignore`), it asks first: put WebBasic's files in their own folder (like `webbasic/`), keep your files, or replace them. A project in a folder is found again when you open the repo later
 - Save to GitHub pushes only changed files as one commit, and deleted forms are removed
 - Pull latest, and turn on GitHub Pages with one click
 - History: see every save and restore the whole project, or just one form, from any version

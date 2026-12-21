@@ -118,7 +118,7 @@
       if (!b) return;
       b.disabled = true;
       try {
-        const old = await Sync.read(p.repo.owner, p.repo.name, b.dataset.sha);
+        const old = await Sync.read(p.repo.owner, p.repo.name, b.dataset.sha, p.repoFolder || '');
         if (!old) throw new Error('That version has no webbasic.json.');
         if (b.dataset.h === 'all') {
           if (!(await U.confirm('Restore everything', 'Replace all forms on this device with this version? Your current forms are replaced, but GitHub keeps every version, so you can come back.', 'Restore', true))) { b.disabled = false; return; }
@@ -137,7 +137,7 @@
       } catch (err) { U.toast(err.message, 'bad'); b.disabled = false; }
     };
     U.dialog({ title: 'History', node, width: 640, buttons: [{ label: 'Close', value: true, primary: true }] });
-    try { list = await GH.commits(p.repo.owner, p.repo.name, p.repo.branch || 'main', 'webbasic.json'); draw(); }
+    try { list = await GH.commits(p.repo.owner, p.repo.name, p.repo.branch || 'main', (p.repoFolder || '') + 'webbasic.json'); draw(); }
     catch (err) { node.innerHTML = '<p class="empty">' + U.esc(err.message) + '</p>'; }
   };
 
