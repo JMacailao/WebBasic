@@ -459,7 +459,7 @@ dialog.wb-tag::backdrop{background:rgba(0,0,0,.35)}
       const hb = cssColor(c.props.hoverBackColor), hf = cssColor(c.props.hoverForeColor);
       if (hb || hf) {
         lines[lines.length - 1] = lines[lines.length - 1].replace(/}$/, ';transition:background-color .15s,color .15s,border-color .15s}');
-        lines.push(sel + ' #' + c.name + ':hover:not([disabled]){' + (hb ? 'background-color:' + hb + ';border-color:' + hb + ';' : '') + (hf ? 'color:' + hf + ';' : '') + '}');
+        lines.push(sel + ' #' + c.name + ':hover:not([disabled]){' + (hb ? 'background-color:' + hb + ';' + (c.type === 'Button' || c.type === 'Tag_button' ? 'border-color:' + hb + ';' : '') : '') + (hf ? 'color:' + hf + ';' : '') + '}');
       }
     }));
     lines.push('', '/* Phone: controls stack top to bottom, left to right */', '@media (max-width:600px){');
