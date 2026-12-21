@@ -9,6 +9,7 @@
   T.list = [
     { key: 'sample', name: 'Sample form', text: 'One customer form to play with' },
     { key: 'blank', name: 'Blank', text: 'Start with an empty form' },
+    { key: 'system', name: 'Web system (side menu)', text: 'Sign-in, a Dashboard with a side menu, screens that show inside it, and add / edit pop-ups (a clinic example: patients, appointments, doctors)' },
     { key: 'pos', name: 'Point of Sale (POS)', text: 'Products, categories, a cash register with receipts, and sales history' },
     { key: 'inventory', name: 'Inventory', text: 'Products, categories, suppliers, stock in and out, and a stock report' },
     { key: 'payroll', name: 'Payroll', text: 'Employees, pay computation, payslips and a payroll report' },
@@ -421,7 +422,107 @@
     };
   }
 
-  const BUILD = { pos, inventory, payroll, attendance };
+  /* ---------- Web system: one Dashboard with a side menu; screens show inside it, add and edit in pop-ups ---------- */
+  function system() {
+    const forms = [];
+    const W = 1200, H = 760, SW = 220;
+    const place = (f) => { f.controls.slice().sort((a, b) => (b.w * b.h) - (a.w * a.h)).forEach((c) => WBLayout.assignParent(f, c, null)); return f; };
+    const screens = [
+      { btn: 'btnNavHome', text: '🏠  Home', page: 'HomeScreen' },
+      { btn: 'btnNavPatients', text: '🧑  Patients', page: 'PatientsScreen' },
+      { btn: 'btnNavAppointments', text: '📅  Appointments', page: 'AppointmentsScreen' },
+      { btn: 'btnNavDoctors', text: '🩺  Doctors', page: 'DoctorsScreen' }
+    ];
+    /* Dashboard: the page people stay on */
+    const d = form('Dashboard', 'Clinic system', [
+      '/* Dashboard: the side menu buttons show each screen inside divMain (Properties > When clicked).',
+      '   To add a screen: make a page, copy a menu button and set its Which one to the new page. */',
+      'async function Form_Load(sender, e) {',
+      '  const u = await auth.current();',
+      "  lblUser.text = u ? u.email : '';",
+      '}'
+    ], { width: W, height: H, showTitleBar: false });
+    d.events = { Load: 'Form_Load' };
+    add(d, 'Panel', 'pnlSide', 0, 0, SW, H, { borderStyle: 'none', backColor: '#0f172a', sharedPart: 'SideMenu', anchor: 'Top, Bottom, Left' });
+    add(d, 'Label', 'lblApp', 20, 22, SW - 40, 32, { text: 'Clinic', fontSize: 16, bold: true, foreColor: '#ffffff' });
+    add(d, 'Label', 'lblUser', 20, 54, SW - 40, 20, { text: '', foreColor: '#94a3b8' });
+    screens.forEach((s, i) => add(d, 'Button', s.btn, 12, 100 + i * 48, SW - 24, 40, { text: s.text, action: 'openin', target: s.page, inside: 'divMain', backColor: '#1e293b', foreColor: '#e2e8f0', hoverBackColor: '#334155', hoverForeColor: '#ffffff', radius: 8 }));
+    add(d, 'Button', 'btnSignOut', 12, H - 56, SW - 24, 40, { text: '↩  Sign out', action: 'signout', backColor: 'transparent', foreColor: '#94a3b8', hoverBackColor: '#1e293b', hoverForeColor: '#ffffff', radius: 8, anchor: 'Bottom, Left' });
+    add(d, 'Tag_div', 'divMain', SW + 20, 20, W - SW - 40, H - 40, { showPage: 'HomeScreen', anchor: 'Top, Bottom, Left, Right' });
+    forms.push(place(d));
+
+    const SWD = 920, SHD = 700;
+    /* Home: a few numbers */
+    const home = form('HomeScreen', 'Home', [
+      '/* Home screen: counts the rows of each table */',
+      'async function Form_Load(sender, e) {',
+      "  lblPatientsN.text = (await data.list('patients')).length;",
+      "  lblAppointmentsN.text = (await data.list('appointments')).length;",
+      "  lblDoctorsN.text = (await data.list('doctors')).length;",
+      '}'
+    ], { width: SWD, height: SHD, fillWindow: false, showTitleBar: false });
+    home.events = { Load: 'Form_Load' };
+    add(home, 'Label', 'lblTitle', 0, 0, 600, 40, { text: 'Welcome', fontSize: 20, bold: true, foreColor: '#0f172a' });
+    add(home, 'Label', 'lblSub', 0, 40, 600, 24, { text: 'Pick a screen on the left. Here is what is in the system today.', foreColor: '#64748b' });
+    [['Patients', 'lblPatientsN'], ['Appointments', 'lblAppointmentsN'], ['Doctors', 'lblDoctorsN']].forEach((x, i) => {
+      const X = i * 300;
+      add(home, 'Panel', 'pnlCard' + (i + 1), X, 90, 280, 130, { borderStyle: 'fixedSingle', backColor: '#ffffff' });
+      add(home, 'Label', 'lblCard' + (i + 1), X + 20, 106, 240, 24, { text: x[0], foreColor: '#64748b' });
+      add(home, 'Label', x[1], X + 20, 140, 240, 56, { text: '0', fontSize: 28, bold: true, foreColor: '#0f172a' });
+    });
+    forms.push(place(home));
+
+    /* A list screen: title, search, Add (pop-up), a list with Edit and Delete buttons */
+    function listScreen(name, title, table, cols, editPage, addText) {
+      const f = form(name, title, '', { width: SWD, height: SHD, fillWindow: false, showTitleBar: false });
+      add(f, 'Label', 'lblTitle', 0, 0, 500, 40, { text: title, fontSize: 20, bold: true, foreColor: '#0f172a' });
+      add(f, 'TextBox', 'txtFind', 0, 56, 320, 38, { placeholder: 'Search ' + title.toLowerCase() + '…', filterList: 'dgvList' });
+      add(f, 'Button', 'btnAdd', SWD - 170, 56, 170, 38, { text: '＋  ' + addText, action: 'openpop', target: editPage });
+      add(f, 'Button', 'btnRefresh', SWD - 290, 56, 110, 38, { text: 'Refresh', action: 'refresh', target: 'dgvList', backColor: '#ffffff', foreColor: '#0f172a' });
+      add(f, 'DataGridView', 'dgvList', 0, 110, SWD, SHD - 110, { dataField: table, autoLoad: true, searchBox: false, pageSize: 15, fillForm: false, columns: cols.concat(['id | Edit | button | openpop | ' + editPage, 'id | Delete | button | delete']) });
+      return place(f);
+    }
+    /* An add / edit page that opens as a pop-up */
+    function editPage(name, title, table, fields) {
+      const h = 90 + fields.length * 64 + 70;
+      const f = form(name, title, '', { width: 560, height: h, fillWindow: false, showTitleBar: false });
+      add(f, 'Label', 'lblTitle', 28, 24, 400, 32, { text: title, fontSize: 16, bold: true, foreColor: '#0f172a' });
+      fields.forEach((x, i) => {
+        const y = 80 + i * 64;
+        add(f, 'Label', 'lbl' + x.n, 28, y, 500, 20, { text: x.label, foreColor: '#334155' });
+        const props = Object.assign({ dataField: table + '.' + x.col }, x.props || {});
+        add(f, x.type || 'TextBox', x.n, 28, y + 22, x.w || 504, 36, props);
+      });
+      const by = 80 + fields.length * 64 + 16;
+      add(f, 'Button', 'btnSave', 28, by, 120, 40, { text: 'Save', action: 'save' });
+      add(f, 'Button', 'btnCancel', 158, by, 120, 40, { text: 'Cancel', action: 'close', backColor: '#ffffff', foreColor: '#0f172a' });
+      return place(f);
+    }
+    forms.push(listScreen('PatientsScreen', 'Patients', 'patients', ['name | Name', 'phone | Phone', 'birthday | Birthday | date'], 'PatientForm', 'Add patient'));
+    forms.push(editPage('PatientForm', 'Patient', 'patients', [
+      { n: 'txtName', col: 'name', label: 'Full name', props: { required: true, placeholder: 'Juan Dela Cruz' } },
+      { n: 'txtPhone', col: 'phone', label: 'Phone', props: { validate: 'phone' } },
+      { n: 'dtpBirthday', col: 'birthday', label: 'Birthday', type: 'DateTimePicker', w: 240 },
+      { n: 'txtNotes', col: 'notes', label: 'Notes' }
+    ]));
+    forms.push(listScreen('AppointmentsScreen', 'Appointments', 'appointments', ['appt_date | Date | date', 'appt_time | Time', 'patient | Patient', 'doctor | Doctor', 'status | Status'], 'AppointmentForm', 'New appointment'));
+    forms.push(editPage('AppointmentForm', 'Appointment', 'appointments', [
+      { n: 'cboPatient', col: 'patient', label: 'Patient', type: 'ComboBox', props: { listSource: 'patients.name', items: [], selectedIndex: -1, required: true } },
+      { n: 'cboDoctor', col: 'doctor', label: 'Doctor', type: 'ComboBox', props: { listSource: 'doctors.name', items: [], selectedIndex: -1, required: true } },
+      { n: 'dtpDate', col: 'appt_date', label: 'Date', type: 'DateTimePicker', w: 240, props: { required: true } },
+      { n: 'txtTime', col: 'appt_time', label: 'Time', w: 240, props: { placeholder: '9:30 AM' } },
+      { n: 'cboStatus', col: 'status', label: 'Status', type: 'ComboBox', w: 240, props: { items: ['Booked', 'Done', 'Cancelled'], selectedIndex: 0 } }
+    ]));
+    forms.push(listScreen('DoctorsScreen', 'Doctors', 'doctors', ['name | Name', 'specialty | Specialty', 'phone | Phone'], 'DoctorForm', 'Add doctor'));
+    forms.push(editPage('DoctorForm', 'Doctor', 'doctors', [
+      { n: 'txtName', col: 'name', label: 'Name', props: { required: true, placeholder: 'Dr. Maria Santos' } },
+      { n: 'txtSpecialty', col: 'specialty', label: 'Specialty', props: { placeholder: 'Pediatrics' } },
+      { n: 'txtPhone', col: 'phone', label: 'Phone', props: { validate: 'phone' } }
+    ]));
+    return { forms, tables: {}, reports: [], home: 'Dashboard' };
+  }
+
+  const BUILD = { system, pos, inventory, payroll, attendance };
 
   /* Add a template to the open project. Returns false when a name is already taken. */
   T.apply = function (key) {
@@ -438,7 +539,9 @@
     /* the sign-in form goes to MainMenu after signing in */
     Store.addForm('LoginForm', 'login');
     const login = p.forms.find((f) => f.name === 'LoginForm');
-    login.code = login.code.replace(/return \(Form\.args && Form\.args\.next\) \|\| '[^']*';/, "return (Form.args && Form.args.next) || 'MainMenu';");
+    login.code = login.code.replace(/return \(Form\.args && Form\.args\.next\) \|\| '[^']*';/, "return (Form.args && Form.args.next) || '" + (t.home || 'MainMenu') + "';");
+    /* the site opens at the system's main page (it asks to sign in first) */
+    if (t.home && !p.startPage) { const hf = p.forms.find((f) => f.name === t.home); if (hf) p.startPage = hf.id; }
     p.extraTables = Object.assign({}, p.extraTables || {}, t.tables || {});
     p.reports = (p.reports || []).concat((t.reports || []).map(Store.normalizeReport));
     p.auth = Object.assign({}, p.auth, { loginForm: 'LoginForm' });
