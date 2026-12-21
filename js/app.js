@@ -58,6 +58,7 @@
     const p = Store.project;
     if (!p) return;
     if (typeof JSZip === 'undefined') { U.toast('The zip tool did not load. Reload the page and try again.', 'bad'); return; }
+    if (window.WBCheck && !(await WBCheck.show(true))) return;
     const zip = new JSZip();
     const dir = (p.repo ? p.repo.name : p.name).replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '') || 'webbasic-project';
     const folder = zip.folder(dir);
@@ -74,6 +75,7 @@
     if (!p.repo) { U.toast('Connect a GitHub repo first.', 'warn'); App.go(GH.signedIn() ? '#repo' : '#signin'); return; }
     if (!GH.signedIn()) { U.toast('Sign in to GitHub first.', 'warn'); App.go('#signin'); return; }
     await Store.saveNow();
+    if (window.WBCheck && !(await WBCheck.show(true))) return;
     const ch = Sync.changes(p);
     const n = ch.changed.length + ch.deletes.length;
     if (!n) { U.toast('Everything is already on GitHub.', 'ok'); return; }
@@ -211,6 +213,11 @@
         <div class="row" style="gap:16px;flex-wrap:wrap">
           ${[['stBg', 'Background color', p.siteBg, '#ffffff'], ['stFg', 'Text color', p.siteFg, '#1b1b1b']].map((c) => '<span class="row" style="gap:6px"><input type="color" id="' + c[0] + '" value="' + U.esc(c[2] || c[3]) + '" data-set="' + (c[2] ? '1' : '') + '" data-def="' + c[3] + '" style="width:40px;height:30px;padding:0;border:1px solid var(--line2);border-radius:4px;cursor:pointer"><label for="' + c[0] + '">' + c[1] + '</label><button type="button" class="btn sm ghost" data-a="colordef" data-for="' + c[0] + '">Default</button><span class="small muted" data-note="' + c[0] + '">' + (c[2] ? '' : '(default)') + '</span></span>').join('')}
         </div><div class="hint">For every page and the home page. Default uses the theme's own colors.</div></div>
+      <div class="field" style="margin-top:14px"><span class="lbl">Brand color and font</span>
+        <div class="row" style="gap:16px;flex-wrap:wrap;align-items:center">
+          <span class="row" style="gap:6px"><input type="color" id="stBrand" value="${U.esc(p.brandColor || '#0067c0')}" data-set="${p.brandColor ? '1' : ''}" data-def="#0067c0" style="width:40px;height:30px;padding:0;border:1px solid var(--line2);border-radius:4px;cursor:pointer"><label for="stBrand">Main color</label><button type="button" class="btn sm ghost" data-a="colordef" data-for="stBrand">Default</button><span class="small muted" data-note="stBrand">${p.brandColor ? '' : '(default)'}</span></span>
+          <span class="row" style="gap:6px"><label for="stFont">Font</label><select id="stFont" class="fld" style="max-width:200px">${WBGen.SITE_FONTS.map((x) => '<option value="' + U.esc(x) + '"' + ((p.siteFont || '') === x ? ' selected' : '') + '>' + U.esc(x || 'Default (Segoe UI)') + '</option>').join('')}</select></span>
+        </div><div class="hint">Buttons, links, picked rows, page buttons, tabs and pop-ups use the main color. A button with its own BackColor keeps it. Inter, Roboto and the other web fonts load from Google Fonts.</div></div>
       <div class="field" style="margin-top:14px"><label class="lbl" for="stStart">Start page (what the site opens first)</label><select id="stStart" class="fld" style="max-width:320px"><option value="">Home page with a link to every page</option>${p.forms.map((f) => '<option value="' + U.esc(f.id) + '"' + (f.id === p.startPage ? ' selected' : '') + '>' + U.esc(f.title && f.title !== f.name ? f.title + ' (' + f.name + ')' : f.name) + '</option>').join('')}</select><div class="hint">Pick a page and index.html opens straight to it. That page shows only your own content: no menu bar or title.</div></div>
       <div class="field" style="margin-top:14px"><label class="lbl" for="stCur">Money sign for your app</label><input id="stCur" class="fld" style="max-width:140px" value="${U.esc(p.currency || '')}" placeholder="for example ₱, $ or €"><div class="hint">Used by reports and the POS template. Leave empty for none.</div></div>
       <h3 style="font-size:14px;margin:18px 0 6px">WebBasic look</h3>
@@ -235,7 +242,7 @@
         App.go('#signin');
       }
     };
-    const res = await U.dialog({ title: 'Settings', node, width: 520, buttons: [{ label: 'Cancel', value: null }, { label: 'Save', primary: true, value: (b) => ({ name: $('#stName', b).value.trim(), folder: $('#stFolder', b).value.trim(), pwa: $('#stPwa', b).checked, site: $('#stSite', b).checked, menu: $('#stMenu', b).checked, start: $('#stStart', b).value, scroll: $('#stScroll', b).checked, scale: $('#stScale', b).checked, bg: $('#stBg', b).dataset.set ? $('#stBg', b).value : '', fg: $('#stFg', b).dataset.set ? $('#stFg', b).value : '', currency: $('#stCur', b).value.trim(), theme: $('#stTheme', b).value }) }] });
+    const res = await U.dialog({ title: 'Settings', node, width: 520, buttons: [{ label: 'Cancel', value: null }, { label: 'Save', primary: true, value: (b) => ({ name: $('#stName', b).value.trim(), folder: $('#stFolder', b).value.trim(), pwa: $('#stPwa', b).checked, site: $('#stSite', b).checked, menu: $('#stMenu', b).checked, start: $('#stStart', b).value, scroll: $('#stScroll', b).checked, scale: $('#stScale', b).checked, bg: $('#stBg', b).dataset.set ? $('#stBg', b).value : '', fg: $('#stFg', b).dataset.set ? $('#stFg', b).value : '', brand: $('#stBrand', b).dataset.set ? $('#stBrand', b).value : '', font: $('#stFont', b).value, currency: $('#stCur', b).value.trim(), theme: $('#stTheme', b).value }) }] });
     if (!res || !Store.project) return;
     p.name = res.name || p.name;
     p.formsFolder = res.folder;
@@ -247,6 +254,8 @@
     p.scalePages = res.scale;
     p.siteBg = res.bg;
     p.siteFg = res.fg;
+    p.brandColor = res.brand;
+    p.siteFont = WBGen.SITE_FONTS.indexOf(res.font) >= 0 ? res.font : '';
     p.currency = res.currency.slice(0, 6);
     App.setAppTheme(res.theme);
     await Store.saveNow();

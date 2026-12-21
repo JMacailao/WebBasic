@@ -194,12 +194,15 @@
         <label class="radio-card" style="margin-bottom:6px"><input type="radio" name="nfT" value="blank" checked><span><b>Blank form</b><br><span class="small muted">Fills the browser window when opened</span></span></label>
         <label class="radio-card" style="margin-bottom:6px"><input type="radio" name="nfT" value="table"><span><b>Form from a table</b><br><span class="small muted">Fields, a list and New / Save / Delete, with working code</span></span></label>
         <label class="radio-card" style="margin-bottom:6px"><input type="radio" name="nfT" value="login"><span><b>Login form</b><br><span class="small muted">Email and password sign-in for your app</span></span></label>
-        <label class="radio-card"><input type="radio" name="nfT" value="sample"><span><b>Sample: Customer entry</b><br><span class="small muted">A finished example to learn from</span></span></label>
+        <label class="radio-card" style="margin-bottom:6px"><input type="radio" name="nfT" value="sample"><span><b>Sample: Customer entry</b><br><span class="small muted">A finished example to learn from</span></span></label>
+        <div class="lbl" style="margin:10px 0 6px">Ready-made pages</div>
+        ${WBPageTemplates.LIST.map((t) => '<label class="radio-card" style="margin-bottom:6px"><input type="radio" name="nfT" value="page:' + t.key + '" data-name="' + U.esc(t.page) + '"><span><b>' + U.esc(t.name) + '</b><br><span class="small muted">' + U.esc(t.text) + '</span></span></label>').join('')}
       </fieldset></div>`);
     const nameIn = $('#nfName', node);
     node.addEventListener('change', (e) => {
       if (e.target.name !== 'nfT') return;
       if (e.target.value === 'login' && /^Form\d*$/.test(nameIn.value)) nameIn.value = Store.uniqueFormName(p.auth.loginForm || 'LoginForm');
+      if (e.target.dataset.name && (/^Form\d*$/.test(nameIn.value) || nameIn.dataset.auto === '1')) { nameIn.value = Store.uniqueFormName(e.target.dataset.name); nameIn.dataset.auto = '1'; }
       nameIn.disabled = e.target.value === 'table';
     });
     const res = await U.dialog({
@@ -220,7 +223,8 @@
     if (!res) return null;
     if (res.template === 'table') return W.tableDialog();
     const size = W.screenSize();
-    const f = Store.addForm(res.name, res.template, size);
+    const pageKey = String(res.template).indexOf('page:') === 0 ? res.template.slice(5) : '';
+    const f = pageKey ? Store.addForm(res.name, WBPageTemplates.build(pageKey, res.name)) : Store.addForm(res.name, res.template, size);
     if (res.template === 'login') { p.auth.loginForm = f.name; Store.save(); }
     return f;
   };

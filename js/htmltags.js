@@ -65,8 +65,8 @@
   tag('dl', { group: 'HTML lists and tables', tip: 'Terms and what they mean', size: box(260, 90), props: { items: ['HTML: the page', 'CSS: the look'] }, own: [P('items', 'Term: meaning (one per line)', 'Data', 'list')] });
   TAGS.dt = { group: 'HTML lists and tables', tip: 'A term: lives in <dl>', alias: 'Tag_dl', note: 'A <dt> lives inside a <dl>, so WebBasic added one. Write each line as Term: meaning.' };
   TAGS.dd = { group: 'HTML lists and tables', tip: 'A meaning: lives in <dl>', alias: 'Tag_dl', note: 'A <dd> lives inside a <dl>, so WebBasic added one. Write each line as Term: meaning.' };
-  tag('table', { group: 'HTML lists and tables', tip: 'Rows and columns', size: box(360, 120), props: { rows: ['Name | Qty | Price', 'Cola | 2 | 25', 'Chips | 1 | 15', 'Total | 3 | 65'], headerRow: true, footerRow: false, caption: '' },
-    own: [P('rows', 'Rows (cells split by |)', 'Data', 'list'), P('headerRow', 'First row is the header (<thead>, <th>)', 'Data', 'bool'), P('footerRow', 'Last row is the footer (<tfoot>)', 'Data', 'bool'), P('caption', 'Caption', 'Appearance', 'text')] });
+  tag('table', { group: 'HTML lists and tables', tip: 'Rows and columns', size: box(360, 120), props: { rows: ['Name | Qty | Price', 'Cola | 2 | 25', 'Chips | 1 | 15', 'Total | 3 | 65'], headerRow: true, footerRow: false, caption: '', colKinds: [] }, events: ['CellButtonClick', 'CheckChanged'],
+    own: [P('rows', 'Rows (cells split by |)', 'Data', 'cells', { hint: 'Click Edit rows and columns to change them like a spreadsheet' }), P('headerRow', 'First row is the header (<thead>, <th>)', 'Data', 'bool'), P('footerRow', 'Last row is the footer (<tfoot>)', 'Data', 'bool'), P('caption', 'Caption', 'Appearance', 'text')] });
   ['thead', 'tbody', 'tfoot', 'tr', 'th', 'td'].forEach((t) => {
     TAGS[t] = { group: 'HTML lists and tables', tip: 'Part of a <table>', alias: 'Tag_table', aliasProps: t === 'tfoot' ? { footerRow: true } : null, note: 'A <' + t + '> lives inside a <table>, so WebBasic added one. Edit its Rows: cells are split by |' + (t === 'thead' || t === 'th' ? ', and the first row is the header.' : t === 'tfoot' ? ', and the last row is the footer.' : '.') };
   });
@@ -168,7 +168,15 @@
         const rows = (p.rows || []).map((r) => String(r).split('|').map((x) => x.trim()));
         const head = p.headerRow && rows.length ? rows.shift() : null;
         const foot = p.footerRow && rows.length ? rows.pop() : null;
-        const tr = (r, cell) => '<tr>' + r.map((x) => '<' + cell + (cell === 'th' ? ' scope="col"' : '') + '>' + esc(x) + '</' + cell + '>').join('') + '</tr>';
+        const kinds = Array.isArray(p.colKinds) ? p.colKinds : [];
+        const ti = des ? ' tabindex="-1"' : '';
+        const td = (x, i) => {
+          const k = kinds[i];
+          if (k === 'checkbox') return '<td class="wb-col-checkbox"><input type="checkbox"' + (/^(1|true|yes|y|x|on|checked)$/i.test(x) ? ' checked' : '') + (head && head[i] ? ' aria-label="' + esc(head[i]) + '"' : '') + ti + (des ? ' disabled' : '') + '></td>';
+          if (k === 'button') return '<td class="wb-col-button"><button type="button" class="wb-cellbtn"' + ti + '>' + esc(x || (head && head[i]) || 'Button') + '</button></td>';
+          return '<td>' + esc(x) + '</td>';
+        };
+        const tr = (r, cell) => '<tr>' + r.map((x, i) => (cell === 'td' ? td(x, i) : '<' + cell + (cell === 'th' ? ' scope="col"' : '') + '>' + esc(x) + '</' + cell + '>')).join('') + '</tr>';
         return '<table' + a + ' ' + cls + '>' + (p.caption ? '<caption>' + esc(p.caption) + '</caption>' : '') + (head ? '<thead>' + tr(head, 'th') + '</thead>' : '') + '<tbody>' + rows.map((r) => tr(r, 'td')).join('') + '</tbody>' + (foot ? '<tfoot>' + tr(foot, 'td') + '</tfoot>' : '') + '</table>';
       }
       case 'a': {
