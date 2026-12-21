@@ -31,6 +31,7 @@
   function variant(p) {
     const v = Store.normalize(U.clone(p));
     v.images = p.images;
+    v.siteMenu = false; /* Run shows pages without the website menu bar */
     Run.testData = WBGen.isPhpDb(p);
     if (Run.testData) { v.db.provider = 'none'; v.exportMode = 'js'; }
     return v;
