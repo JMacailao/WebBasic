@@ -42,7 +42,7 @@
     P('valueMember', 'ValueMember (column to save)', 'Data', 'text', { hint: 'Empty = save the shown text. id = save the row id' })
   ];
   /* When clicked: what a button does without code. Which one: a control, a page or a table, by the action. */
-  const ACTIONS = [['none', '(nothing: use code)'], ['show', 'Show a control or panel'], ['hide', 'Hide a control or panel'], ['toggle', 'Show or hide (each click)'], ['open', 'Open a page'], ['back', 'Go back to the last page'],
+  const ACTIONS = [['none', '(nothing: use code)'], ['show', 'Show a control or panel'], ['hide', 'Hide a control or panel'], ['toggle', 'Show or hide (each click)'], ['open', 'Open a page'], ['openpop', 'Open a page as a pop-up'], ['openin', 'Open a page inside a panel or div'], ['back', 'Go back to the last page'],
     ['new', 'New record (clear the boxes)'], ['save', 'Save the record'], ['delete', 'Delete the record'], ['refresh', 'Refresh a list'], ['close', 'Close the pop-up it is in'],
     ['nexttab', 'Next tab'], ['prevtab', 'Previous tab'], ['copy', 'Copy the text of a control'], ['email', 'Send the boxes by email'], ['signout', 'Sign out'],
     ['print', 'Print this page'], ['report', 'Print a report'], ['submit', 'Submit (PHP pages)'], ['reset', 'Clear the boxes (no checks)']];
@@ -50,6 +50,8 @@
   const WHEN = P('action', 'When clicked', 'When clicked', 'select', { options: ACTIONS, hint: 'Works with no code. Your Click code still runs too' });
   const WHEN_SHORT = P('action', 'When clicked', 'When clicked', 'select', { options: ACT_LABEL });
   const TARGET = P('target', 'Which one', 'When clicked', 'target', { hint: 'The control, page or table the action is for' });
+  const INSIDE = P('inside', 'Inside which panel or div', 'When clicked', 'inside', { hint: 'For Open a page inside: the box the page shows in. It is sized to fit' });
+  const SHOWPAGE = P('showPage', 'Show a page inside', 'Page inside', 'pagepick', { hint: 'That page shows inside this box, sized to fit. A button with When clicked = Open a page inside can change it' });
   const MAILTO = P('mailTo', 'Send to (email address)', 'When clicked', 'text', { hint: 'For Send the boxes by email, for example orders@myshop.com' });
   const PROPS = {
     _common: [
@@ -75,8 +77,8 @@
       P('tooltip', 'ToolTip', 'Behavior', 'text'),
       P('dataField', 'DataField', 'Data', 'text', { hint: 'table.column, for example customers.name' })
     ],
-    Button: [P('hoverBackColor', 'Hover BackColor', 'Appearance', 'color', { hint: 'Color when the mouse is over it' }), P('hoverForeColor', 'Hover ForeColor (text)', 'Appearance', 'color'), WHEN, TARGET, MAILTO, P('report', 'Report to print', 'When clicked', 'text', { hint: 'Report name, for example SalesReport' })],
-    Label: [P('hoverBackColor', 'Hover BackColor', 'Appearance', 'color', { hint: 'Color when the mouse is over it' }), P('hoverForeColor', 'Hover ForeColor (text)', 'Appearance', 'color'), P('textAlign', 'TextAlign', 'Appearance', 'select', { options: ['left', 'center', 'right'] }), WHEN_SHORT, TARGET, MAILTO],
+    Button: [P('hoverBackColor', 'Hover BackColor', 'Appearance', 'color', { hint: 'Color when the mouse is over it' }), P('hoverForeColor', 'Hover ForeColor (text)', 'Appearance', 'color'), WHEN, TARGET, INSIDE, MAILTO, P('report', 'Report to print', 'When clicked', 'text', { hint: 'Report name, for example SalesReport' })],
+    Label: [P('hoverBackColor', 'Hover BackColor', 'Appearance', 'color', { hint: 'Color when the mouse is over it' }), P('hoverForeColor', 'Hover ForeColor (text)', 'Appearance', 'color'), P('textAlign', 'TextAlign', 'Appearance', 'select', { options: ['left', 'center', 'right'] }), WHEN_SHORT, TARGET, INSIDE, MAILTO],
     TextBox: [P('hoverBackColor', 'Hover BackColor', 'Appearance', 'color', { hint: 'Color when the mouse is over it' }), P('hoverForeColor', 'Hover ForeColor (text)', 'Appearance', 'color'), P('placeholder', 'Placeholder', 'Appearance', 'text'), P('password', 'Password', 'Behavior', 'bool'), P('filterList', 'Searches the list', 'Behavior', 'gridpick', { hint: 'Typing here shows only the rows of that list with the text' }), P('multiline', 'Multiline', 'Behavior', 'bool'), P('readOnly', 'ReadOnly', 'Behavior', 'bool'), P('maxLength', 'MaxLength (0 = none)', 'Behavior', 'number', { min: 0, max: 100000 }),
       REQ(), P('validate', 'Must be', 'Validation', 'select', { options: ['none', 'email', 'phone', 'number', 'integer', 'date', 'url', 'pattern'] }),
       P('pattern', 'Pattern (regular expression)', 'Validation', 'text', { hint: 'Used when Must be = pattern, for example ^[A-Z]{3}-\\d{4}$' }),
@@ -89,7 +91,7 @@
     DateTimePicker: [P('value', 'Value (YYYY-MM-DD)', 'Data', 'text'), REQ(), P('minValue', 'Earliest date (YYYY-MM-DD or today)', 'Validation', 'text'), P('maxValue', 'Latest date (YYYY-MM-DD or today)', 'Validation', 'text'), ERR],
     NumericUpDown: [P('value', 'Value', 'Data', 'number'), P('min', 'Minimum', 'Data', 'number'), P('max', 'Maximum', 'Data', 'number'), P('step', 'Increment', 'Data', 'number'), REQ(), ERR],
     LinkLabel: [P('href', 'Link (href)', 'Behavior', 'text')],
-    PictureBox: [P('image', 'Image', 'Appearance', 'image'), P('sizeMode', 'SizeMode', 'Appearance', 'select', { options: ['normal', 'stretch', 'zoom', 'center', 'cover'] }), P('alt', 'AltText', 'Appearance', 'text'), WHEN_SHORT, TARGET, MAILTO],
+    PictureBox: [P('image', 'Image', 'Appearance', 'image'), P('sizeMode', 'SizeMode', 'Appearance', 'select', { options: ['normal', 'stretch', 'zoom', 'center', 'cover'] }), P('alt', 'AltText', 'Appearance', 'text'), WHEN_SHORT, TARGET, INSIDE, MAILTO],
     ProgressBar: [P('value', 'Value', 'Data', 'number'), P('max', 'Maximum', 'Data', 'number')],
     HtmlBox: [P('html', 'HTML', 'Appearance', 'textarea')],
     RichTextBox: [P('html', 'Text (HTML)', 'Appearance', 'textarea'), P('toolbar', 'Show toolbar', 'Appearance', 'bool'), P('readOnly', 'ReadOnly', 'Behavior', 'bool'), REQ(), ERR],
@@ -103,10 +105,12 @@
     StatusStrip: [P('items', 'Panels (one per line)', 'Data', 'list')],
     TabControl: [P('tabs', 'Tab pages (one per line)', 'Data', 'list'), P('selectedIndex', 'SelectedIndex', 'Behavior', 'number', { min: 0, max: 50 })],
     Chart: [P('chartType', 'ChartType', 'Appearance', 'select', { options: ['bar', 'line', 'pie', 'doughnut'] }), P('title', 'Title', 'Appearance', 'text'), P('labels', 'Labels (one per line)', 'Data', 'list'), P('values', 'Values (one per line)', 'Data', 'list'), P('labelField', 'LabelField (from DataField table)', 'Data', 'text'), P('valueField', 'ValueField', 'Data', 'text'), P('autoLoad', 'Load data at start', 'Data', 'bool')],
+    GroupBox: [SHOWPAGE],
     Panel: [P('borderStyle', 'BorderStyle', 'Appearance', 'select', { options: ['none', 'fixedSingle'] }),
       P('popup', 'Show as a pop-up', 'Pop-up', 'bool', { hint: 'Opens in the middle of the screen with the page dimmed behind it. Hidden until a button shows it' }),
       P('popupClose', 'Show a close button (X)', 'Pop-up', 'bool'),
       P('closeOutside', 'Close by clicking outside or Esc', 'Pop-up', 'bool'),
+      SHOWPAGE,
       P('sharedPart', 'Shared part name', 'Shared part', 'text', { hint: 'Give it a name, like Header, to use it on other pages from the toolbox. A change copies to every page that has it' })],
     DataGridView: [P('columns', 'Columns', 'Data', 'columns', { hint: 'Text, checkbox, button, picture, number, money or date columns' }), P('autoLoad', 'Load data at start', 'Data', 'bool'), P('fillForm', 'Clicking a row fills the boxes', 'Data', 'bool', { hint: 'Shows the row in the boxes with the same table, ready for Save or Delete' }),
       P('exportButtons', 'Show Print, CSV and Excel buttons', 'Appearance', 'bool'),
@@ -209,8 +213,9 @@
       if (vd && p.errorText) vd += ' data-error="' + esc(p.errorText) + '"';
       if (p.listSource && /^[A-Za-z_]\w*\.[A-Za-z_]\w*$/.test(p.listSource)) vd += ' data-list-source="' + esc(p.listSource) + '"' + (p.valueMember && /^[A-Za-z_]\w*$/.test(p.valueMember) ? ' data-value-member="' + esc(p.valueMember) + '"' : '');
       if (p.action && p.action !== 'none' && p.action !== 'submit' && p.action !== 'reset' && ACTIONS.some((a) => a[0] === p.action)) {
-        vd += ' data-action="' + p.action + '"' + (p.report ? ' data-report="' + esc(p.report) + '"' : '') + (p.target && /^[A-Za-z_][\w]*$/.test(p.target) ? ' data-target="' + esc(p.target) + '"' : '') + (p.action === 'email' && p.mailTo ? ' data-mail-to="' + esc(p.mailTo) + '"' : '');
+        vd += ' data-action="' + p.action + '"' + (p.report ? ' data-report="' + esc(p.report) + '"' : '') + (p.target && /^[A-Za-z_][\w]*$/.test(p.target) ? ' data-target="' + esc(p.target) + '"' : '') + (p.action === 'email' && p.mailTo ? ' data-mail-to="' + esc(p.mailTo) + '"' : '') + (p.action === 'openin' && p.inside && /^[A-Za-z_]\w*$/.test(p.inside) ? ' data-inside="' + esc(p.inside) + '"' : '');
       }
+      if (p.showPage && /^[A-Za-z_]\w*$/.test(p.showPage) && TYPES[c.type] && TYPES[c.type].container) vd += ' data-show-page="' + esc(p.showPage) + '"';
       if (p.showEffect && p.showEffect !== 'none') vd += ' data-effect="' + esc(p.showEffect) + '"';
       if (c.type === 'DataGridView' && p.fillForm) vd += ' data-fill-form="1"';
       if (c.type === 'TextBox' && p.filterList && /^[A-Za-z_]\w*$/.test(p.filterList)) vd += ' data-filter-list="' + esc(p.filterList) + '"';
@@ -222,6 +227,7 @@
         if (p.masterControl && /^[A-Za-z_]\w*$/.test(p.masterControl)) vd += ' data-master="' + esc(p.masterControl) + '"' + (p.detailKey && /^[A-Za-z_]\w*$/.test(p.detailKey) ? ' data-detail-key="' + esc(p.detailKey) + '"' : '');
       }
     }
+    if (opts.designer && p.showPage && TYPES[c.type] && TYPES[c.type].container) vd += ' data-page-in="' + esc(p.showPage) + '"';
     const base = ' id="' + id + '"' + tip + ti + dis + inert + df + vd;
     const items = Array.isArray(p.items) ? p.items : [];
     switch (c.type) {
@@ -336,7 +342,7 @@
      A plain "name" is a text column, so old projects keep working.
      kind: text, checkbox, button, picture, number, money, date. Button does: edit, delete, open, code. */
   const COL_KINDS = [['text', 'Text'], ['checkbox', 'Checkbox'], ['button', 'Button'], ['picture', 'Picture'], ['number', 'Number'], ['money', 'Money'], ['date', 'Date']];
-  const COL_DOES = [['edit', 'Edit the row (fill the boxes)'], ['delete', 'Delete the row'], ['open', 'Open a page with the row'], ['code', 'Run my code (CellButtonClick)']];
+  const COL_DOES = [['edit', 'Edit the row (fill the boxes)'], ['delete', 'Delete the row'], ['open', 'Open a page with the row'], ['openpop', 'Open a page as a pop-up with the row'], ['code', 'Run my code (CellButtonClick)']];
   function gridColumns(list) {
     return (Array.isArray(list) ? list : []).map((line, i) => {
       const a = String(line).split('|').map((x) => x.trim());
@@ -412,5 +418,5 @@
   const RESERVED = ['Form', 'WB', 'data', 'api', 'MessageBox', 'window', 'document', 'form', 'this', 'class', 'function', 'var', 'let', 'const', 'return', 'new', 'delete', 'default', 'switch', 'case', 'if', 'else', 'for', 'while', 'do', 'in', 'of', 'try', 'catch', 'finally', 'throw', 'typeof', 'instanceof', 'void', 'yield', 'await', 'async', 'import', 'export', 'super', 'null', 'true', 'false', 'undefined', 'NaN', 'Infinity', 'eval', 'arguments'];
   function validName(n) { return NAME_RE.test(n) && RESERVED.indexOf(n) < 0; }
 
-  window.WBControls = { gridColumns, columnLine, COL_KINDS, COL_DOES, ACTIONS, parseMenus, chartSvg, TYPES, COMMON_PROPS, PROPS, HIDE, FORM_PROPS, FORM_EVENTS, DOM_EVENT, propsFor, create, html, validName, phpStr };
+  window.WBControls = { SHOWPAGE, gridColumns, columnLine, COL_KINDS, COL_DOES, ACTIONS, parseMenus, chartSvg, TYPES, COMMON_PROPS, PROPS, HIDE, FORM_PROPS, FORM_EVENTS, DOM_EVENT, propsFor, create, html, validName, phpStr };
 })();

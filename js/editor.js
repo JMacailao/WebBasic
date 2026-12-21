@@ -1209,6 +1209,13 @@
     function onMsg(e) {
       if (e.source !== frame.contentWindow || !e.data || !e.data.wb) return;
       if (e.data.wb === 'auth') { user = e.data.user || null; Ed.previewUser = user; }
+      if (e.data.wb === 'popdoc') {
+        const pf = p.forms.find((x) => x.name === e.data.name);
+        const html = pf ? WBGen.previewDoc(pf, p, { live, user, args: e.data.args || null, popup: e.data.mode === 'in' ? 'in' : '1' }) : '';
+        frame.contentWindow.postMessage({ wb: 'popdoc', rid: e.data.rid, name: e.data.name, html }, '*');
+        if (!pf) U.toast('There is no form named ' + e.data.name, 'bad');
+        return;
+      }
       if (e.data.wb === 'open') {
         const next = p.forms.find((x) => x.name === e.data.name);
         if (!next) { U.toast('There is no form named ' + e.data.name, 'bad'); return; }

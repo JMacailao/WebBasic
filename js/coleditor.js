@@ -31,7 +31,7 @@
     const whichFor = (x) => {
       if (x.kind !== 'button') return '<span class="small muted">-</span>';
       if (x.does === 'edit') return '<select data-k="target" aria-label="Pop-up to open">' + opt('', '(only fill the boxes)', x.target) + shows.map((n) => opt(n, 'open pop-up ' + n, x.target)).join('') + '</select>';
-      if (x.does === 'open') return '<select data-k="target" aria-label="Page to open">' + opt('', '(pick a page)', x.target) + pages.map((n) => opt(n, n, x.target)).join('') + '</select>';
+      if (x.does === 'open' || x.does === 'openpop') return '<select data-k="target" aria-label="Page to open">' + opt('', '(pick a page)', x.target) + pages.map((n) => opt(n, n, x.target)).join('') + '</select>';
       return '<span class="small muted">-</span>';
     };
     const draw = () => {

@@ -4,6 +4,10 @@ function WBRuntime() {
   'use strict';
   if (window.WB && window.WB.version) return;
   var CFG = window.WB_CONFIG || { provider: 'local' };
+  /* This page is shown inside "Open a page as a pop-up" on another page: it talks to that page */
+  /* '1' = in a pop-up box, 'in' = inside a panel or div, '' = a normal page */
+  var IN_POP = window.parent !== window ? (window.WB_IN_POP ? String(window.WB_IN_POP) : ((location.search.match(/[?&]wbpop=(1|in)(&|$)/) || [])[1] || '')) : '';
+  function toHost(m) { m.wb = 'pop'; try { window.parent.postMessage(m, '*'); } catch (e) { /* ignore */ } }
 
   /* ---------------- MessageBox ---------------- */
   function msgBox(text, title, buttons) {
@@ -46,13 +50,14 @@ function WBRuntime() {
   /* ---------------- Data providers ---------------- */
   function localProvider() {
     var KEY = 'wb-local-db';
-    var mem = null;
+    var mem = null, memOnly = false;
+    /* Read the store each time: a page in a pop-up (or another tab) may have saved to it */
     function load() {
-      if (mem) return mem;
-      try { mem = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { mem = {}; }
+      if (memOnly && mem) return mem;
+      try { var raw = localStorage.getItem(KEY); mem = JSON.parse(raw || '{}') || {}; } catch (e) { mem = mem || {}; memOnly = true; }
       return mem;
     }
-    function save() { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (e) { /* storage blocked: keep in memory */ } }
+    function save() { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (e) { memOnly = true; /* storage blocked or full: keep in memory */ } }
     function tbl(t) { var d = load(); d[t] = d[t] || { next: 1, rows: [] }; return d[t]; }
     return {
       name: 'local',
@@ -137,6 +142,24 @@ function WBRuntime() {
       : CFG.provider === 'php' ? phpProvider()
       : localProvider();
   } catch (e) { provider = localProvider(); }
+  /* Preview: a page in a pop-up uses the test store of the page under it */
+  if (IN_POP && window.WB_PREVIEW && provider.name === 'local') provider = hostProvider();
+  function hostProvider() {
+    var waiting = {}, n = 0;
+    window.addEventListener('message', function (e) {
+      var d = e.data;
+      if (e.source !== window.parent || !d || d.wb !== 'popdata' || !waiting[d.id]) return;
+      var w = waiting[d.id]; delete waiting[d.id];
+      if (d.ok) w[0](d.v); else w[1](new Error(d.err || 'Could not reach the data.'));
+    });
+    function call(op) {
+      return function () {
+        var args = Array.prototype.slice.call(arguments), id = ++n;
+        return new Promise(function (ok, bad) { waiting[id] = [ok, bad]; toHost({ ev: 'data', id: id, op: op, args: args }); });
+      };
+    }
+    return { name: 'local', list: call('list'), get: call('get'), insert: call('insert'), update: call('update'), remove: call('remove') };
+  }
 
   var data = {
     get provider() { return provider.name; },
@@ -1190,12 +1213,212 @@ function WBRuntime() {
   /* ---------- open another form ---------- */
   function openForm(name, args) {
     if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) throw new Error('Form names use letters, numbers and _.');
+    if (IN_POP) { toHost({ ev: 'open', name: name, args: args || null }); return; }
     try { sessionStorage.setItem('wb-args', JSON.stringify({ name: name, args: args || null })); } catch (e) { /* storage off */ }
     if (window.WB_PREVIEW && window.parent !== window) { window.parent.postMessage({ wb: 'open', name: name, args: args || null }, '*'); return; }
     location.href = name + (CFG.ext || '.html');
   }
+  /* Another page shown on this page: in a pop-up box (pagePop) or inside a panel or div (pageIn).
+     The page in the frame talks to this one with messages, so it works the same on a website and in the Preview. */
+  var docWait = {}, docN = 0;
+  /* Preview: ask the editor (through every page under this one) for the page's HTML */
+  function askDoc(name, args, mode, cb) {
+    var rid = 'd' + (++docN) + '_' + Math.random().toString(36).slice(2, 8);
+    docWait[rid] = cb;
+    if (IN_POP) toHost({ ev: 'popdoc', rid: rid, name: name, args: args || null, mode: mode });
+    else window.parent.postMessage({ wb: 'popdoc', rid: rid, name: name, args: args || null, mode: mode }, '*');
+  }
+  if (typeof window !== 'undefined') {
+    window.addEventListener('message', function (e) {
+      var d = e.data;
+      if (e.source !== window.parent || !d || d.wb !== 'popdoc' || !docWait[d.rid]) return;
+      var cb = docWait[d.rid]; delete docWait[d.rid]; cb(d.html || '');
+    });
+  }
+  function loadPage(fr, name, args, mode) {
+    if (window.WB_PREVIEW && window.parent !== window) { askDoc(name, args, mode, function (html) { fr.srcdoc = html; }); return; }
+    fr.src = name + (CFG.ext || '.html') + '?wbpop=' + mode + (args ? '&wbargs=' + encodeURIComponent(JSON.stringify(args)) : '');
+  }
+  /* Messages every framed page may send: data in the Preview, toasts, pop-ups, page HTML */
+  function serveFrame(e, d) {
+    var src = e.source;
+    if (d.ev === 'toast') { toast(String(d.text || '')); return true; }
+    if (d.ev === 'popup') { pagePop(d.name, d.args); return true; }
+    if (d.ev === 'popdoc') { askDoc(d.name, d.args, d.mode, function (html) { src.postMessage({ wb: 'popdoc', rid: d.rid, html: html }, '*'); }); return true; }
+    if (d.ev === 'data' && /^(list|get|insert|update|remove)$/.test(d.op)) {
+      Promise.resolve().then(function () { return provider[d.op].apply(provider, d.args || []); })
+        .then(function (v) { src.postMessage({ wb: 'popdata', id: d.id, ok: true, v: v }, '*'); },
+          function (err) { src.postMessage({ wb: 'popdata', id: d.id, ok: false, err: String(err && err.message || err) }, '*'); });
+      return true;
+    }
+    return false;
+  }
+  function pageSaved(m, name) {
+    if (m.msg) toast(m.msg);
+    document.dispatchEvent(new CustomEvent('wb-pagepop-saved', { detail: { table: m.table || '', page: name } }));
+  }
+  var pagePops = [];
+  function pagePop(name, args) {
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) throw new Error('Page names use letters, numbers and _.');
+    if (IN_POP) { toHost({ ev: 'popup', name: name, args: args || null }); return; }
+    var bg = document.createElement('div');
+    bg.className = 'wb-pagepop-bg';
+    var box = document.createElement('div');
+    box.className = 'wb-pagepop-box wb-loading';
+    box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', name); box.tabIndex = -1;
+    var x = document.createElement('button');
+    x.type = 'button'; x.className = 'wb-popup-x'; x.setAttribute('aria-label', 'Close'); x.textContent = '\u2715';
+    var fr = document.createElement('iframe');
+    fr.title = name;
+    box.appendChild(x); box.appendChild(fr); bg.appendChild(box);
+    var st = { dirty: false, closed: false, shown: false, focus: document.activeElement };
+    var me = { name: name, close: close };
+    function close(m) {
+      m = m || {};
+      if (st.closed) return;
+      if (st.dirty && !m.saved && !m.force) {
+        MessageBox.confirm('Close without saving your changes?', 'Close').then(function (y) { if (y) { st.dirty = false; close(m); } });
+        return;
+      }
+      st.closed = true;
+      window.removeEventListener('message', onMsg);
+      document.removeEventListener('keydown', onKey, true);
+      pagePops = pagePops.filter(function (p) { return p !== me; });
+      play(bg, FX.fade, 150, true, function () { bg.remove(); });
+      if (!pagePops.length && !popStack.length) document.body.classList.remove('wb-popup-open');
+      var back = st.focus;
+      if (back && back.focus && document.contains(back)) { try { back.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
+      if (m.saved) pageSaved(m, name);
+      if (m.open) openForm(m.open, m.args);
+    }
+    function size(d) {
+      /* 601 or wider: at 600 and less the page would switch to its phone layout */
+      var w = Math.max(601, Math.ceil(Number(d.w) || 0)), h = Math.max(60, Math.ceil(Number(d.h) || 0));
+      fr.style.width = 'min(' + w + 'px, calc(100vw - 24px))';
+      fr.style.height = 'min(' + h + 'px, calc(100vh - 24px))';
+      if (d.title) box.setAttribute('aria-label', d.title);
+      if (!st.shown) { st.shown = true; box.classList.remove('wb-loading'); play(box, FX.zoom, 220, false); }
+    }
+    function onMsg(e) {
+      var d = e.data;
+      if (e.source !== fr.contentWindow || !d || d.wb !== 'pop') return;
+      if (d.ev === 'size') size(d);
+      else if (d.ev === 'dirty') st.dirty = !!d.v;
+      else if (d.ev === 'close') close(d);
+      else if (d.ev === 'saved') pageSaved(d, name);
+      else if (d.ev === 'open') close({ force: true, open: d.name, args: d.args });
+      else serveFrame(e, d);
+    }
+    function onKey(e) {
+      if (e.key !== 'Escape' || pagePops[pagePops.length - 1] !== me || document.querySelector('.wb-mb-back')) return;
+      e.preventDefault(); e.stopPropagation(); close();
+    }
+    pagePops.push(me);
+    window.addEventListener('message', onMsg);
+    document.addEventListener('keydown', onKey, true);
+    x.addEventListener('click', function () { close(); });
+    bg.addEventListener('click', function (e) { if (e.target === bg) close(); });
+    fr.addEventListener('load', function () { try { fr.contentWindow.focus(); } catch (e) { /* ignore */ } });
+    document.body.appendChild(bg);
+    document.body.classList.add('wb-popup-open');
+    play(bg, FX.fade, 200, false);
+    try { box.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+    loadPage(fr, name, args, '1');
+    setTimeout(function () { if (!st.shown && !st.closed) size({ w: 720, h: 420 }); }, 4000);
+    return me;
+  }
+  /* Show a page inside a panel or div, shrunk or grown to fit it. Another button can change the page. */
+  function pageIn(host, name, args) {
+    if (typeof host === 'string') host = document.getElementById(host);
+    if (!host) throw new Error('Open a page inside: pick the panel or div (Properties > Inside which panel or div).');
+    if (name && !/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) throw new Error('Page names use letters, numbers and _.');
+    var old = host.__wbPage;
+    if (old && old.dirty && !old.force) {
+      return MessageBox.confirm('Leave this page without saving your changes?', 'Open').then(function (y) { if (y) { old.force = true; return pageIn(host, name, args); } });
+    }
+    if (old) old.stop();
+    if (!name) { host.classList.remove('wb-has-page'); return Promise.resolve(); }
+    if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
+    host.classList.add('wb-has-page');
+    var fr = document.createElement('iframe');
+    fr.className = 'wb-pagein';
+    fr.title = name;
+    host.appendChild(fr);
+    var me = { name: name, dirty: false, dw: 0, dh: 0, frame: fr };
+    function fit() {
+      if (!me.dw || !me.dh) return;
+      var W = host.clientWidth, H = host.clientHeight;
+      /* Phones: the page uses the full width and its own phone layout, and the box grows to its height */
+      if (window.innerWidth <= 600) {
+        fr.style.width = W + 'px'; fr.style.height = me.dh + 'px'; fr.style.left = '0px'; fr.style.transform = 'none';
+        host.style.setProperty('--wb-page-h', me.dh + 'px');
+        fr.style.visibility = 'visible';
+        return;
+      }
+      var s = W / me.dw;
+      if (H > 20) s = Math.min(s, H / me.dh);
+      s = Math.max(0.05, s);
+      fr.style.width = me.dw + 'px'; fr.style.height = me.dh + 'px';
+      fr.style.left = Math.max(0, (W - me.dw * s) / 2) + 'px';
+      fr.style.transform = 'scale(' + (Math.round(s * 10000) / 10000) + ')';
+      fr.style.visibility = 'visible';
+    }
+    var ro = window.ResizeObserver ? new ResizeObserver(fit) : null;
+    if (ro) ro.observe(host); else window.addEventListener('resize', fit);
+    function onMsg(e) {
+      var d = e.data;
+      if (e.source !== fr.contentWindow || !d || d.wb !== 'pop') return;
+      if (d.ev === 'size') { me.dw = Math.max(601, Number(d.w) || 0); me.dh = Math.max(40, Number(d.h) || 0); fit(); }
+      else if (d.ev === 'dirty') me.dirty = !!d.v;
+      else if (d.ev === 'saved') pageSaved(d, name);
+      else if (d.ev === 'close') { if (d.saved) pageSaved(d, name); me.force = true; pageIn(host, ''); }
+      else if (d.ev === 'open') { me.force = true; pageIn(host, d.name, d.args); }
+      else serveFrame(e, d);
+    }
+    me.stop = function () {
+      window.removeEventListener('message', onMsg);
+      if (ro) ro.disconnect(); else window.removeEventListener('resize', fit);
+      fr.remove();
+      host.__wbPage = null;
+    };
+    window.addEventListener('message', onMsg);
+    host.__wbPage = me;
+    loadPage(fr, name, args, 'in');
+    return Promise.resolve();
+  }
+  /* The page inside a frame: tell the page under it how big it is; in a pop-up, Esc closes it */
+  if (IN_POP && typeof document !== 'undefined') {
+    document.documentElement.classList.add('wb-in-pagepop');
+    if (IN_POP === 'in') document.documentElement.classList.add('wb-in-pagein');
+    var popSize = function () {
+      var b = document.body;
+      if (!b) return;
+      b.classList.remove('wb-scale', 'wb-noscroll', 'wb-overflow');
+      var fm = document.querySelector('.wb-form');
+      if (!fm) return;
+      var cs = getComputedStyle(fm);
+      var w = parseFloat(cs.getPropertyValue('--wb-dw')) || fm.offsetWidth;
+      var r = fm.getBoundingClientRect(), sy = (document.scrollingElement || document.documentElement).scrollTop;
+      var h = IN_POP === 'in' ? (fm.offsetHeight || parseFloat(cs.getPropertyValue('--wb-dh'))) : r.bottom + sy;
+      toHost({ ev: 'size', w: w, h: h, title: document.title });
+    };
+    var popStart = function () {
+      popSize();
+      if (window.ResizeObserver) { var fm = document.querySelector('.wb-form'); if (fm) new ResizeObserver(popSize).observe(fm); }
+      addEventListener('load', popSize);
+      setTimeout(popSize, 300);
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', popStart); else popStart();
+    document.addEventListener('keydown', function (e) {
+      if (IN_POP === 'in' || e.key !== 'Escape' || popStack.length || document.querySelector('.wb-mb-back,.wb-lightbox,.wb-report-win')) return;
+      e.preventDefault(); toHost({ ev: 'close' });
+    });
+  }
   function argsFor(name) {
     if (window.WB_PREVIEW) return window.WB_ARGS || null;
+    var wa = location.search.match(/[?&]wbargs=([^&]*)/);
+    if (wa) { try { return JSON.parse(decodeURIComponent(wa[1])); } catch (e) { /* ignore */ } }
+    if (IN_POP) return null;
     try {
       var a = JSON.parse(sessionStorage.getItem('wb-args') || 'null');
       if (a && a.name === name) return a.args;
@@ -1218,7 +1441,9 @@ function WBRuntime() {
       timer: function (n, interval, enabled) { return makeTimer(interval, enabled); },
       get title() { var t = el.querySelector('.wb-titlebar span'); return t ? t.textContent : document.title; },
       set title(v) { var t = el.querySelector('.wb-titlebar span'); if (t) t.textContent = v; document.title = v; },
-      close: function () { if (history.length > 1) history.back(); else el.style.display = 'none'; },
+      popup: pagePop,
+      showPage: function (box, page, args) { return pageIn(box, page, args); },
+      close: function () { if (IN_POP) { toHost({ ev: 'close' }); return; } if (history.length > 1) history.back(); else el.style.display = 'none'; },
       /* Records: every control with DataField "table.column" */
       /* root: only the boxes inside it (a pop-up), else the whole page */
       fields: function (table, root) {
@@ -1303,7 +1528,7 @@ function WBRuntime() {
     var markDirty = function (e) {
       if (!e.isTrusted) return;
       var x = e.target.closest && e.target.closest('[data-field]');
-      if (x && !x.classList.contains('wb-grid') && !x.classList.contains('wb-chart') && !x.classList.contains('wb-gal')) dirty = true;
+      if (x && !x.classList.contains('wb-grid') && !x.classList.contains('wb-chart') && !x.classList.contains('wb-gal')) { if (!dirty && IN_POP && watching) toHost({ ev: 'dirty', v: true }); dirty = true; }
     };
     el.addEventListener('input', markDirty, true);
     el.addEventListener('change', markDirty, true);
@@ -1312,10 +1537,11 @@ function WBRuntime() {
       e.preventDefault(); e.returnValue = '';
     });
     var keepSetRecord = f.setRecord, keepClear = f.clear, keepSave = f.save, keepRemove = f.remove;
-    f.setRecord = function () { var r = keepSetRecord.apply(f, arguments); dirty = false; return r; };
-    f.clear = function () { var r = keepClear.apply(f, arguments); dirty = false; return r; };
-    f.save = function () { return keepSave.apply(f, arguments).then(function (r) { dirty = false; return r; }); };
-    f.remove = function () { return keepRemove.apply(f, arguments).then(function (r) { dirty = false; return r; }); };
+    var clean = function () { if (dirty && IN_POP) toHost({ ev: 'dirty', v: false }); dirty = false; };
+    f.setRecord = function () { var r = keepSetRecord.apply(f, arguments); clean(); return r; };
+    f.clear = function () { var r = keepClear.apply(f, arguments); clean(); return r; };
+    f.save = function () { return keepSave.apply(f, arguments).then(function (r) { clean(); return r; }); };
+    f.remove = function () { return keepRemove.apply(f, arguments).then(function (r) { clean(); return r; }); };
     /* Master-detail grids follow their master */
     Array.prototype.forEach.call(el.querySelectorAll('.wb-grid[data-master]'), function (g) {
       var m = document.getElementById(g.getAttribute('data-master'));
@@ -1341,6 +1567,17 @@ function WBRuntime() {
       }));
     };
     f.reloadGrids = reloadGrids;
+    /* Panels and divs with "Show a page inside" */
+    Array.prototype.forEach.call(el.querySelectorAll('[data-show-page]'), function (h) {
+      try { pageIn(h, h.getAttribute('data-show-page')); } catch (e) { report(e); }
+    });
+    document.addEventListener('wb-pagepop-saved', function (e) {
+      var t = e.detail && e.detail.table;
+      if (t) { reloadGrids(t).catch(report); return; }
+      var ts = [];
+      Array.prototype.forEach.call(el.querySelectorAll('.wb-grid[data-table]'), function (g) { var x = g.getAttribute('data-table'); if (ts.indexOf(x) < 0) ts.push(x); });
+      Promise.all(ts.map(reloadGrids)).catch(report);
+    });
     /* When clicked (Properties): show, hide, open a page, new, save, delete, close, print, report - no code needed */
     f.runAction = function (b) {
       var a = b.getAttribute('data-action'), target = b.getAttribute('data-target') || '';
@@ -1353,8 +1590,8 @@ function WBRuntime() {
         setVisible(tEl, a === 'show' ? true : a === 'hide' ? false : !isShown(tEl));
         return Promise.resolve();
       }
-      if (a === 'close') { if (inPop) setVisible(inPop, false); else if (tEl) setVisible(tEl, false); return Promise.resolve(); }
-      if (a === 'back') { if (history.length > 1) history.back(); return Promise.resolve(); }
+      if (a === 'close') { if (inPop) setVisible(inPop, false); else if (tEl) setVisible(tEl, false); else if (IN_POP) toHost({ ev: 'close' }); return Promise.resolve(); }
+      if (a === 'back') { if (IN_POP) toHost({ ev: 'close' }); else if (history.length > 1) history.back(); return Promise.resolve(); }
       if (a === 'nexttab' || a === 'prevtab') {
         var tabs = tEl || el.querySelector('.wb-tabs');
         if (!tabs) return Promise.resolve();
@@ -1406,6 +1643,18 @@ function WBRuntime() {
         openForm(target);
         return Promise.resolve();
       }
+      if (a === 'openin') {
+        var host = document.getElementById(b.getAttribute('data-inside') || '');
+        if (!target) return Promise.reject(new Error('When clicked: pick the page to show (Properties > Which one).'));
+        if (!host) return Promise.reject(new Error('When clicked: pick the panel or div to show the page in (Properties > Inside which panel or div).'));
+        if (!isShown(host)) setVisible(host, true);
+        return pageIn(host, target);
+      }
+      if (a === 'openpop') {
+        if (!target) return Promise.reject(new Error('When clicked: pick the page to open as a pop-up (Properties > Which one).'));
+        pagePop(target);
+        return Promise.resolve();
+      }
       /* New record with a pop-up as Which one: open it empty */
       if (a === 'new' && tEl && tEl.classList.contains('wb-popup')) {
         var pf = tEl.querySelector('[data-field]:not(.wb-grid)');
@@ -1426,6 +1675,7 @@ function WBRuntime() {
       if (!t) return Promise.reject(new Error('When clicked: no boxes on this page have a DataField, so there is nothing to ' + a + '.'));
       if (a === 'save') {
         return f.save(t, inPop && inPop.querySelector('[data-field]') ? inPop : null).then(function () {
+          if (!inPop && IN_POP) { toHost({ ev: IN_POP === 'in' ? 'saved' : 'close', saved: true, table: t, msg: 'Saved.' }); if (IN_POP === 'in') return reloadGrids(t); return; }
           toast('Saved.');
           if (inPop) setVisible(inPop, false);
           return reloadGrids(t);
@@ -1438,7 +1688,7 @@ function WBRuntime() {
         return MessageBox.confirm('Delete this record?', 'Delete').then(function (yes) {
           if (!yes) return;
           if (postForm) return data.remove(t, id).then(function () { location.href = location.pathname; });
-          return f.remove(t).then(function () { toast('Deleted.'); if (inPop) setVisible(inPop, false); return reloadGrids(t); });
+          return f.remove(t).then(function () { if (!inPop && IN_POP) { toHost({ ev: IN_POP === 'in' ? 'saved' : 'close', saved: true, table: t, msg: 'Deleted.' }); if (IN_POP === 'in') return reloadGrids(t); return; } toast('Deleted.'); if (inPop) setVisible(inPop, false); return reloadGrids(t); });
         });
       }
       return Promise.resolve();
@@ -1475,6 +1725,7 @@ function WBRuntime() {
           return;
         }
         if (d.does === 'open' && d.target) openForm(d.target, row.id != null ? { id: row.id } : row);
+        if (d.does === 'openpop' && d.target) pagePop(d.target, row.id != null ? { id: row.id } : row);
       });
     });
     /* Text boxes with "Searches the list" */
@@ -1629,7 +1880,7 @@ function WBRuntime() {
   /* Pages that do not scroll: when zoomed in and the page no longer fits the window, let it scroll */
   (function(){function fit(){var b=document.body;if(!b||!b.classList.contains('wb-noscroll'))return;b.classList.remove('wb-overflow');if(b.scrollHeight>b.clientHeight+1||b.scrollWidth>b.clientWidth+1)b.classList.add('wb-overflow');}addEventListener('resize',fit);addEventListener('load',fit);if(document.readyState!=='loading')fit();else document.addEventListener('DOMContentLoaded',fit);})();
 
-  window.WB = { version: '1.3', show: function (n) { setVisible(document.getElementById(n), true); }, hide: function (n) { setVisible(document.getElementById(n), false); }, toast: toast, form: makeForm, open: openForm, wrap: wrap, wire: wire, ready: ready, report: report, MessageBox: MessageBox, data: data, api: api, auth: auth, Report: Report, download: download, printHtml: printHtml };
+  window.WB = { version: '1.3', show: function (n) { setVisible(document.getElementById(n), true); }, hide: function (n) { setVisible(document.getElementById(n), false); }, toast: toast, form: makeForm, open: openForm, popup: pagePop, pageIn: pageIn, wrap: wrap, wire: wire, ready: ready, report: report, MessageBox: MessageBox, data: data, api: api, auth: auth, Report: Report, download: download, printHtml: printHtml };
   window.Report = Report;
   window.MessageBox = MessageBox;
   window.data = data;
