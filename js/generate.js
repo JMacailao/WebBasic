@@ -451,6 +451,8 @@ dialog.wb-tag::backdrop{background:rgba(0,0,0,.35)}
   }
 
   /* ---------- website look: a header with a menu of every page, and a footer ---------- */
+  /* The page index.html opens, when one is chosen in Settings (kept by id, so renaming the page keeps it) */
+  function startForm(p) { return (p.startPage && p.forms.find((f) => f.id === p.startPage)) || null; }
   function menuForms(p) { const login = auth(p).loginForm; return p.forms.filter((f) => f.name !== login); }
   function siteHead(p, f, r, ext, home) {
     if (!siteOn(p)) return '';
@@ -881,6 +883,25 @@ Options -Indexes
     const ext = nativeMode(p) ? '.php' : '.html';
     const pwa = p.pwa ? '<link rel="manifest" href="manifest.webmanifest">\n<meta name="theme-color" content="#0067c0">\n' : '';
     const sw = p.pwa ? "<script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');</script>\n" : '';
+    const start = startForm(p);
+    if (start) {
+      /* Start page chosen: index.html only opens that page */
+      const url = esc(folder(p) + start.name + ext);
+      return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(p.name)}</title>
+${pwa}<meta http-equiv="refresh" content="0; url=${url}">
+<script>location.replace(${JSON.stringify(folder(p) + start.name + ext).replace(/</g, '\\u003c')});</script>
+</head>
+<body>
+<div><a href="${url}">${esc(start.title || start.name)}</a></div>
+${sw}</body>
+</html>
+`;
+    }
     if (siteOn(p)) {
       const t = themeClass(p);
       const list = menuForms(p);
