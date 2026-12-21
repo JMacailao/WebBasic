@@ -335,6 +335,97 @@ function WBRuntime() {
     if (document.readyState !== 'loading') all(); else document.addEventListener('DOMContentLoaded', all);
   })();
 
+  /* ---------- show and hide: Visible, show effects and pop-ups ---------- */
+  var FX = {
+    fade: [{ opacity: 0 }, { opacity: 1 }],
+    'slide-down': [{ opacity: 0, transform: 'translateY(-28px)' }, { opacity: 1, transform: 'none' }],
+    'slide-up': [{ opacity: 0, transform: 'translateY(28px)' }, { opacity: 1, transform: 'none' }],
+    'slide-left': [{ opacity: 0, transform: 'translateX(40px)' }, { opacity: 1, transform: 'none' }],
+    'slide-right': [{ opacity: 0, transform: 'translateX(-40px)' }, { opacity: 1, transform: 'none' }],
+    zoom: [{ opacity: 0, transform: 'scale(.9)' }, { opacity: 1, transform: 'none' }]
+  };
+  var popStack = [];
+  function calm() { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } }
+  function isShown(el) { return !el.classList.contains('wb-hide') && el.style.display !== 'none'; }
+  function play(el, frames, ms, back, done) {
+    if (el.__wbAnim) { try { el.__wbAnim.cancel(); } catch (e) { /* ignore */ } el.__wbAnim = null; }
+    if (!frames || calm() || !el.animate) { if (done) done(); return; }
+    var a = el.animate(back ? frames.slice().reverse() : frames, { duration: ms, easing: back ? 'ease-in' : 'ease-out' });
+    el.__wbAnim = a;
+    a.onfinish = function () { el.__wbAnim = null; if (done) done(); };
+  }
+  function setVisible(el, v) {
+    if (!el) return;
+    v = !!v;
+    var was = isShown(el), pop = el.classList.contains('wb-popup');
+    var fx = FX[el.getAttribute('data-effect')] || (pop ? FX.zoom : null);
+    if (v) {
+      if (el.__wbAnim) { try { el.__wbAnim.cancel(); } catch (e) { /* ignore */ } el.__wbAnim = null; }
+      el.classList.remove('wb-hide');
+      el.style.display = '';
+      if (was) return;
+      if (pop) popOpened(el);
+      play(el, fx, 220, false);
+      el.dispatchEvent(new CustomEvent('shown'));
+      return;
+    }
+    if (!was) { el.classList.add('wb-hide'); return; }
+    if (pop) popClosing(el);
+    play(el, fx, 150, true, function () {
+      el.classList.add('wb-hide');
+      el.style.display = '';
+      if (pop) popClosed(el);
+      el.dispatchEvent(new CustomEvent('hidden'));
+    });
+  }
+  function popOpened(el) {
+    var bg = document.createElement('div');
+    bg.className = 'wb-popup-bg';
+    bg.setAttribute('aria-hidden', 'true');
+    el.parentNode.insertBefore(bg, el);
+    bg.addEventListener('click', function () { if (el.hasAttribute('data-close-outside')) setVisible(el, false); });
+    play(bg, FX.fade, 200, false);
+    el.__wbBg = bg;
+    el.__wbFocus = document.activeElement;
+    popStack = popStack.filter(function (x) { return x !== el; }).concat([el]);
+    document.body.classList.add('wb-popup-open');
+    var first = el.querySelector('input:not([type=hidden]):not([disabled]),select:not([disabled]),textarea:not([disabled]),[contenteditable="true"],button:not(.wb-popup-x):not([disabled]),a[href]') || el.querySelector('.wb-popup-x');
+    if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
+    try { (first || el).focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+  }
+  function popClosing(el) {
+    var bg = el.__wbBg;
+    el.__wbBg = null;
+    if (bg) play(bg, FX.fade, 150, true, function () { bg.remove(); });
+  }
+  function popClosed(el) {
+    popStack = popStack.filter(function (x) { return x !== el; });
+    if (!popStack.length) document.body.classList.remove('wb-popup-open');
+    var back = el.__wbFocus;
+    el.__wbFocus = null;
+    if (back && back.focus && document.contains(back)) { try { back.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
+  }
+  if (typeof document !== 'undefined') {
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape' || !popStack.length) return;
+      var top = popStack[popStack.length - 1];
+      if (top.hasAttribute('data-close-outside')) { e.preventDefault(); setVisible(top, false); }
+    });
+    document.addEventListener('click', function (e) {
+      var x = e.target.closest && e.target.closest('.wb-popup-x');
+      if (x) setVisible(x.closest('.wb-popup'), false);
+    });
+  }
+  /* A short notice at the bottom of the screen, like Saved. */
+  function toast(text) {
+    var t = document.createElement('div');
+    t.className = 'wb-toast';
+    t.setAttribute('role', 'status');
+    t.textContent = text;
+    document.body.appendChild(t);
+    setTimeout(function () { t.style.opacity = '0'; setTimeout(function () { t.remove(); }, 350); }, 1800);
+  }
+
   function wrap(el) {
     if (!el) return null;
     if (el.__wb) return el.__wb;
@@ -388,8 +479,12 @@ function WBRuntime() {
       },
       get enabled() { return !(inner || el).disabled; },
       set enabled(v) { (inner || el).disabled = !v; el.classList.toggle('wb-disabled', !v); },
-      get visible() { return el.style.display !== 'none'; },
-      set visible(v) { el.style.display = v ? '' : 'none'; },
+      get visible() { return isShown(el); },
+      set visible(v) { setVisible(el, v); },
+      /* show(), hide() and toggle(): the same as visible = true / false, easier to read */
+      show: function () { setVisible(el, true); return ctl; },
+      hide: function () { setVisible(el, false); return ctl; },
+      toggle: function () { setVisible(el, !isShown(el)); return ctl; },
       get checked() { return inner ? inner.checked : false; },
       set checked(v) { if (inner) { inner.checked = !!v; inner.dispatchEvent(new Event('change', { bubbles: true })); } },
       get items() { return el.options ? Array.prototype.map.call(el.options, function (o) { return o.text; }) : []; },
@@ -859,15 +954,16 @@ function WBRuntime() {
       set title(v) { var t = el.querySelector('.wb-titlebar span'); if (t) t.textContent = v; document.title = v; },
       close: function () { if (history.length > 1) history.back(); else el.style.display = 'none'; },
       /* Records: every control with DataField "table.column" */
-      fields: function (table) {
-        return Array.prototype.filter.call(el.querySelectorAll('[data-field]'), function (x) { return !table || x.getAttribute('data-field').split('.')[0] === table; });
+      /* root: only the boxes inside it (a pop-up), else the whole page */
+      fields: function (table, root) {
+        return Array.prototype.filter.call((root || el).querySelectorAll('[data-field]'), function (x) { return !table || x.getAttribute('data-field').split('.')[0] === table; });
       },
       /* Validation: marks wrong fields in red and returns true when every field is right */
-      validate: function (table) {
+      validate: function (table, root) {
         var bad = null;
-        Array.prototype.forEach.call(el.querySelectorAll('[data-required],[data-validate],[data-min],[data-max]'), function (x) {
+        Array.prototype.forEach.call((root || el).querySelectorAll('[data-required],[data-validate],[data-min],[data-max]'), function (x) {
           if (table && (x.getAttribute('data-field') || '').split('.')[0] !== table) return;
-          if (x.style.display === 'none' || x.disabled) { showError(x, ''); return; }
+          if (x.disabled || !x.getClientRects().length) { showError(x, ''); return; }
           var m = fieldError(x);
           showError(x, m);
           if (m && !bad) bad = x;
@@ -884,9 +980,9 @@ function WBRuntime() {
       /* ListSource: fill every list that reads from a table */
       loadLists: function () { return Promise.all(Array.prototype.map.call(el.querySelectorAll('[data-list-source]'), function (x) { return wrap(x).loadItems(); })); },
       print: function () { window.print(); },
-      getRecord: function (table) {
+      getRecord: function (table, root) {
         var rec = {};
-        f.fields(table).forEach(function (x) {
+        f.fields(table, root).forEach(function (x) {
           var c = wrap(x), col = x.getAttribute('data-field').split('.').pop();
           if (c.type === 'RadioButton') { if (c.checked) rec[col] = c.text; return; }
           if (c.type === 'CheckBox') { rec[col] = c.checked; return; }
@@ -912,10 +1008,10 @@ function WBRuntime() {
           c.text = rec[col];
         });
       },
-      clear: function (table) {
+      clear: function (table, root) {
         f.currentId = null;
         f.clearErrors();
-        f.fields(table).forEach(function (x) {
+        f.fields(table, root).forEach(function (x) {
           var c = wrap(x);
           if (c.type === 'CheckBox' || c.type === 'RadioButton') c.checked = false;
           else if (c.type === 'ComboBox' || c.type === 'ListBox') c.selectedIndex = -1;
@@ -923,9 +1019,9 @@ function WBRuntime() {
         });
       },
       /* Save the record: insert when new, update when loaded from a row */
-      save: function (table) {
-        if (!f.validate(table)) return Promise.reject(validationError());
-        var rec = f.getRecord(table);
+      save: function (table, root) {
+        if (!f.validate(table, root)) return Promise.reject(validationError());
+        var rec = f.getRecord(table, root);
         if (f.currentId != null) return data.update(table, f.currentId, rec).then(function () { return Object.assign({ id: f.currentId }, rec); });
         return data.insert(table, rec).then(function (row) { f.currentId = row && row.id != null ? row.id : null; return row; });
       },
@@ -943,16 +1039,92 @@ function WBRuntime() {
       master.on(master.type === 'DataGridView' ? 'rowenter' : 'change', go);
       if (master.type === 'DataGridView') master.on('wbdata', function () { detail.dataSource = []; });
     });
-    /* Buttons with Action = print or report */
+    /* The table a record action is for: the one named, or the first table of the boxes on this page */
+    var tableOf = function (t) {
+      if (t) return t;
+      var x = el.querySelector('[data-field]:not(.wb-grid)');
+      return x ? x.getAttribute('data-field').split('.')[0] : '';
+    };
+    var postForm = el.tagName === 'FORM' ? el : el.querySelector('form.wb-post');
+    var reloadGrids = function (t) {
+      return Promise.all(Array.prototype.map.call(el.querySelectorAll('.wb-grid[data-table="' + t + '"]'), function (g) {
+        var w = wrap(g);
+        if (g.hasAttribute('data-master')) return w.loadDetail();
+        return data.list(t).then(function (rows) { w.dataSource = rows; });
+      }));
+    };
+    f.reloadGrids = reloadGrids;
+    /* When clicked (Properties): show, hide, open a page, new, save, delete, close, print, report - no code needed */
+    f.runAction = function (b) {
+      var a = b.getAttribute('data-action'), target = b.getAttribute('data-target') || '';
+      var tEl = target ? document.getElementById(target) : null;
+      var inPop = b.closest('.wb-popup');
+      if (a === 'print') { f.print(); return Promise.resolve(); }
+      if (a === 'report') { var r = b.getAttribute('data-report'); return r ? Report.show(r) : Promise.resolve(); }
+      if (a === 'show' || a === 'hide' || a === 'toggle') {
+        if (!tEl) return Promise.reject(new Error('When clicked: pick which control to ' + a + ' (Properties > Which one).'));
+        setVisible(tEl, a === 'show' ? true : a === 'hide' ? false : !isShown(tEl));
+        return Promise.resolve();
+      }
+      if (a === 'close') { if (inPop) setVisible(inPop, false); else if (tEl) setVisible(tEl, false); return Promise.resolve(); }
+      if (a === 'open') {
+        if (!target) return Promise.reject(new Error('When clicked: pick the page to open (Properties > Which one).'));
+        openForm(target);
+        return Promise.resolve();
+      }
+      /* New record with a pop-up as Which one: open it empty */
+      if (a === 'new' && tEl && tEl.classList.contains('wb-popup')) {
+        var pf = tEl.querySelector('[data-field]:not(.wb-grid)');
+        f.clear(pf ? pf.getAttribute('data-field').split('.')[0] : '', tEl);
+        setVisible(tEl, true);
+        return Promise.resolve();
+      }
+      var t = tableOf(tEl ? '' : target);
+      if (inPop && !target) { var pf2 = inPop.querySelector('[data-field]:not(.wb-grid)'); if (pf2) t = pf2.getAttribute('data-field').split('.')[0]; }
+      if (a === 'new') {
+        if (postForm) { location.href = location.pathname; return Promise.resolve(); }
+        f.clear(t);
+        var g0 = el.querySelector('.wb-grid[data-table="' + t + '"] tr.wb-sel'); if (g0) g0.classList.remove('wb-sel');
+        var first = el.querySelector('[data-field^="' + t + '."]:not(.wb-grid) input,[data-field^="' + t + '."]:not(.wb-grid)');
+        if (first && first.focus && first.getClientRects().length) { try { first.focus(); } catch (e) { /* ignore */ } }
+        return Promise.resolve();
+      }
+      if (!t) return Promise.reject(new Error('When clicked: no boxes on this page have a DataField, so there is nothing to ' + a + '.'));
+      if (a === 'save') {
+        return f.save(t, inPop && inPop.querySelector('[data-field]') ? inPop : null).then(function () {
+          toast('Saved.');
+          if (inPop) setVisible(inPop, false);
+          return reloadGrids(t);
+        });
+      }
+      if (a === 'delete') {
+        var id = f.currentId;
+        if (postForm) { var hid = postForm.querySelector('input[name="id"]'); id = hid && hid.value ? hid.value : null; }
+        if (id == null || id === '') return MessageBox.show('Pick a record first (click a row in the list).', 'Delete');
+        return MessageBox.confirm('Delete this record?', 'Delete').then(function (yes) {
+          if (!yes) return;
+          if (postForm) return data.remove(t, id).then(function () { location.href = location.pathname; });
+          return f.remove(t).then(function () { toast('Deleted.'); if (inPop) setVisible(inPop, false); return reloadGrids(t); });
+        });
+      }
+      return Promise.resolve();
+    };
     Array.prototype.forEach.call(el.querySelectorAll('[data-action]'), function (b) {
-      b.addEventListener('click', function () {
-        if (b.getAttribute('data-action') === 'print') { f.print(); return; }
-        var r = b.getAttribute('data-report');
-        if (r) Report.show(r).catch(report);
+      b.addEventListener('click', function (e) {
+        if (b.tagName === 'A') e.preventDefault();
+        f.runAction(b).catch(report);
+      });
+    });
+    /* Grids with "Clicking a row fills the boxes" */
+    Array.prototype.forEach.call(el.querySelectorAll('.wb-grid[data-fill-form][data-table]'), function (g) {
+      g.addEventListener('cellclick', function (e) {
+        if (!e.detail || !e.detail.row || Array.isArray(e.detail.row)) return;
+        f.clearErrors();
+        f.setRecord(e.detail.row, g.getAttribute('data-table'));
       });
     });
     /* Native PHP pages: check the fields before the form is sent (Delete, New and Cancel buttons skip the check) */
-    var postEl = el.tagName === 'FORM' ? el : el.querySelector('form.wb-post');
+    var postEl = postForm;
     if (postEl) {
       postEl.setAttribute('novalidate', '');
       postEl.addEventListener('submit', function (e) {
@@ -1076,7 +1248,7 @@ function WBRuntime() {
   /* Pages that do not scroll: when zoomed in and the page no longer fits the window, let it scroll */
   (function(){function fit(){var b=document.body;if(!b||!b.classList.contains('wb-noscroll'))return;b.classList.remove('wb-overflow');if(b.scrollHeight>b.clientHeight+1||b.scrollWidth>b.clientWidth+1)b.classList.add('wb-overflow');}addEventListener('resize',fit);addEventListener('load',fit);if(document.readyState!=='loading')fit();else document.addEventListener('DOMContentLoaded',fit);})();
 
-  window.WB = { version: '1.2', form: makeForm, open: openForm, wrap: wrap, wire: wire, ready: ready, report: report, MessageBox: MessageBox, data: data, api: api, auth: auth, Report: Report, download: download, printHtml: printHtml };
+  window.WB = { version: '1.3', show: function (n) { setVisible(document.getElementById(n), true); }, hide: function (n) { setVisible(document.getElementById(n), false); }, toast: toast, form: makeForm, open: openForm, wrap: wrap, wire: wire, ready: ready, report: report, MessageBox: MessageBox, data: data, api: api, auth: auth, Report: Report, download: download, printHtml: printHtml };
   window.Report = Report;
   window.MessageBox = MessageBox;
   window.data = data;

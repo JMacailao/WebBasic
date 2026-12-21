@@ -369,6 +369,19 @@ dialog.wb-tag::backdrop{background:rgba(0,0,0,.35)}
 .wb-theme-win11.wb-site{--s-soft:#f3f6f9;--s-acc:#005fb8}
 @media (max-width:600px){.wb-site-bar{padding:0 16px;gap:12px}.wb-site-main,.wb-site.wb-fill .wb-site-main{padding:20px 16px 32px}.wb-site-hero{padding:40px 16px 28px}.wb-site-cards{padding:0 16px 40px}}
 @media print{.wb-site-head{display:none!important}}
+/* Hidden when the page opens (Visible off); .visible = true shows it again */
+.wb-hide,.wb-client .wb-hide.wb-hide{display:none!important}
+/* Pop-up panels: in the middle of the screen, the page dimmed behind */
+.wb-client .wb-popup.wb-popup{position:fixed!important;left:0!important;top:0!important;right:0!important;bottom:0!important;margin:auto!important;max-width:calc(100vw - 24px);max-height:calc(100vh - 24px);overflow:auto;z-index:1001!important;background-color:#fff;border-radius:8px;box-shadow:0 16px 48px rgba(0,0,0,.28)}
+.wb-theme-dark .wb-client .wb-popup.wb-popup{background-color:#2b2b2b}
+.wb-client .wb-popup-bg.wb-popup-bg{position:fixed!important;left:0!important;top:0!important;width:100vw!important;height:100vh!important;min-height:0!important;margin:0!important;z-index:1000!important;background:rgba(0,0,0,.42);border:0}
+.wb-popup-x{position:absolute;top:4px;right:4px;z-index:5;width:30px;height:30px;padding:0;border:0;border-radius:6px;background:transparent;color:inherit;font-size:15px;line-height:30px;cursor:pointer;opacity:.7}
+.wb-popup-x:hover{opacity:1;background:rgba(127,127,127,.18)}.wb-popup-x:focus-visible{outline:2px solid #0078d7;opacity:1}
+body.wb-popup-open{overflow:hidden}
+@media (max-width:600px){.wb-client .wb-popup.wb-popup{width:calc(100vw - 24px)!important;height:fit-content!important;max-height:calc(100vh - 24px);padding:44px 16px 16px;box-sizing:border-box}}
+/* Short notices, like Saved. */
+.wb-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:2000;padding:10px 18px;border-radius:8px;background:#1f1f1f;color:#fff;font:14px "Segoe UI",system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.25);transition:opacity .3s}
+@media print{.wb-popup-bg,.wb-toast{display:none!important}}
 `;
   }
 
@@ -384,7 +397,6 @@ dialog.wb-tag::backdrop{background:rgba(0,0,0,.35)}
     if (+p.radius > 0) out.push('border-radius:' + Math.round(+p.radius) + 'px');
     if (p.opacity != null && +p.opacity < 100) out.push('opacity:' + (Math.round(+p.opacity) / 100));
     if (c.type === 'Label' && p.textAlign && p.textAlign !== 'left') out.push('justify-content:' + (p.textAlign === 'center' ? 'center' : 'flex-end'));
-    if (p.visible === false) out.push('display:none');
     return out;
   }
 
