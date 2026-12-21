@@ -17,7 +17,7 @@
     if (!p.repo || !p.repo.pagesUrl || WBGen.isPhpDb(p)) return '';
     let base = p.repo.pagesUrl;
     if (!base.endsWith('/')) base += '/';
-    return base + WBGen.folder(p) + form.name + '.html';
+    return base + (p.repoFolder || '') + WBGen.folder(p) + form.name + '.html';
   };
 
   QR.dialog = async function (form) {

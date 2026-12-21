@@ -93,6 +93,19 @@
   }
 
   /* Commit many files (and deletions) as ONE commit */
+  /* Every file path in a branch (or commit), with its blob sha. An empty repo gives an empty list. */
+  GH.tree = async function (owner, repo, ref) {
+    try {
+      const t = await GH.api('/repos/' + owner + '/' + repo + '/git/trees/' + encodeURIComponent(ref) + '?recursive=1');
+      const out = {};
+      (t.tree || []).forEach((x) => { if (x.type === 'blob') out[x.path] = x.sha; });
+      return { files: out, truncated: !!t.truncated };
+    } catch (e) {
+      if (e.status === 404 || e.status === 409) return { files: {}, truncated: false };
+      throw e;
+    }
+  };
+
   GH.commit = async function (owner, repo, branch, files, deletes, message, onProgress) {
     const base = '/repos/' + owner + '/' + repo;
     let refSha;
