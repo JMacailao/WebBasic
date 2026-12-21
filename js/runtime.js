@@ -145,7 +145,9 @@ function WBRuntime() {
     get: function (t, id) { return provider.get(t, id); },
     insert: function (t, obj) { return provider.insert(t, obj); },
     update: function (t, id, obj) { return provider.update(t, id, obj); },
-    remove: function (t, id) { return provider.remove(t, id); }
+    remove: function (t, id) { return provider.remove(t, id); },
+    /* rows whose column equals the value (filtered after loading, works with every database) */
+    where: function (t, col, val) { return provider.list(t).then(function (rows) { return (rows || []).filter(function (r) { return r && String(r[col]) === String(val); }); }); }
   };
 
   /* ---------------- Sign-in ---------------- */
@@ -266,7 +268,7 @@ function WBRuntime() {
         if (type === 'TabControl') { var t = el.querySelector('.wb-tabhead [aria-selected="true"]'); return t ? t.textContent : ''; }
         if (type === 'ComboBox' || type === 'ListBox') return el.selectedIndex >= 0 ? el.options[el.selectedIndex].text : '';
         if (type === 'CheckBox' || type === 'RadioButton') return el.querySelector('span').textContent;
-        if (type === 'GroupBox') return el.querySelector('legend').textContent;
+        if (type === 'GroupBox') return el.querySelector('.wb-grp-title').textContent;
         return el.textContent;
       },
       set text(v) {
@@ -276,16 +278,18 @@ function WBRuntime() {
         if (type === 'StatusStrip') { ctl.setPanel(0, v); return; }
         if (type === 'ComboBox' || type === 'ListBox') { for (var i = 0; i < el.options.length; i++) if (el.options[i].text === v) { el.selectedIndex = i; return; } return; }
         if (type === 'CheckBox' || type === 'RadioButton') { el.querySelector('span').textContent = v; return; }
-        if (type === 'GroupBox') { el.querySelector('legend').textContent = v; return; }
+        if (type === 'GroupBox') { el.querySelector('.wb-grp-title').textContent = v; el.setAttribute('aria-label', v); return; }
         el.textContent = v;
       },
       get value() {
+        if ((type === 'ComboBox' || type === 'ListBox') && el.hasAttribute('data-value-member')) return ctl.selectedValue;
         if (type === 'NumericUpDown') return el.value === '' ? 0 : Number(el.value);
         if (type === 'CheckBox') return inner.checked;
         if (type === 'ProgressBar') return el.value;
         return ctl.text;
       },
       set value(v) {
+        if ((type === 'ComboBox' || type === 'ListBox') && el.hasAttribute('data-value-member')) { ctl.selectedValue = v; return; }
         if (type === 'CheckBox') { inner.checked = !!v; return; }
         if (type === 'ProgressBar') { el.value = Number(v) || 0; return; }
         ctl.text = v;
@@ -311,6 +315,30 @@ function WBRuntime() {
       setData: function (labels, values) { chartLabels = labels || []; chartValues = values || []; drawChart(); },
       redraw: function () { drawChart(); },
       get selectedItem() { return ctl.text; },
+      /* the saved value of the picked item: the ValueMember column (for example the id) or the text */
+      get selectedValue() { if (!el.options || el.selectedIndex < 0) return el.getAttribute('data-pending') || ''; return el.options[el.selectedIndex].value; },
+      set selectedValue(v) {
+        if (!el.options) return;
+        v = v == null ? '' : String(v);
+        for (var i = 0; i < el.options.length; i++) if (el.options[i].value === v || (!el.hasAttribute('data-value-member') && el.options[i].text === v)) { el.selectedIndex = i; el.removeAttribute('data-pending'); return; }
+        el.selectedIndex = -1;
+        if (v !== '') el.setAttribute('data-pending', v); else el.removeAttribute('data-pending');
+      },
+      /* ListSource: fill the list from a table */
+      loadItems: function () {
+        var src = el.getAttribute('data-list-source');
+        if (!src || !el.options) return Promise.resolve(ctl.items);
+        var t = src.split('.')[0], col = src.split('.')[1], vm = el.getAttribute('data-value-member') || col;
+        var keep = ctl.selectedValue;
+        return data.list(t).then(function (rows) {
+          rows = (rows || []).filter(function (r) { return r && r[col] != null && r[col] !== ''; });
+          rows.sort(function (a, b) { return String(a[col]).localeCompare(String(b[col])); });
+          el.innerHTML = '';
+          rows.forEach(function (r) { var o = document.createElement('option'); o.textContent = r[col]; o.value = r[vm] == null ? r[col] : r[vm]; el.appendChild(o); });
+          ctl.selectedValue = keep;
+          return ctl.items;
+        });
+      },
       get backColor() { return el.style.backgroundColor; },
       set backColor(v) { el.style.backgroundColor = v; },
       get foreColor() { return el.style.color; },
@@ -348,8 +376,25 @@ function WBRuntime() {
           return;
         }
         gridRows = Array.isArray(arr) ? arr.slice() : []; gridSel = -1; renderGrid();
+        el.dispatchEvent(new CustomEvent('wbdata'));
+      },
+      get columns() { return gridCols(); },
+      /* Export and print the rows shown in the grid */
+      toCsv: function () { return toCsv(gridCols(), gridRows); },
+      exportCsv: function (file) { download(fileName(file, ctl.name, 'csv'), new Blob(['\ufeff' + toCsv(gridCols(), gridRows)], { type: 'text/csv;charset=utf-8' })); },
+      exportExcel: function (file) { download(fileName(file, ctl.name, 'xlsx'), xlsxBlob(gridCols(), gridRows, ctl.name)); },
+      print: function (title) { printHtml(title || document.title, '<h1>' + escH(title || document.title) + '</h1>' + tableHtml(gridCols(), gridRows)); },
+      /* Master-detail: load the rows that belong to the master's picked row */
+      loadDetail: function () {
+        var t = el.getAttribute('data-table'), key = el.getAttribute('data-detail-key'), mEl = document.getElementById(el.getAttribute('data-master') || '');
+        if (!t || !key || !mEl) return Promise.resolve([]);
+        var m = wrap(mEl), id = m.type === 'DataGridView' ? (m.selectedRow ? m.selectedRow.id : null) : m.selectedValue;
+        if (id == null || id === '') { ctl.dataSource = []; return Promise.resolve([]); }
+        return data.where(t, key, id).then(function (rows) { ctl.dataSource = rows; return rows; });
       },
       addRow: function (row) { gridRows.push(row); renderGrid(); },
+      removeRow: function (i) { if (i == null) i = gridSel; if (i < 0 || i >= gridRows.length) return; gridRows.splice(i, 1); gridSel = -1; renderGrid(); },
+      sum: function (col) { return gridRows.reduce(function (a, r) { return a + (Number(Array.isArray(r) ? r[gridCols().indexOf(col)] : r[col]) || 0); }, 0); },
       clearRows: function () { gridRows = []; gridSel = -1; renderGrid(); }
     };
     function drawChart() {
@@ -383,6 +428,8 @@ function WBRuntime() {
     }
     if (type === 'DataGridView') {
       el.addEventListener('click', function (e) {
+        var xb = e.target.closest('.wb-grid-bar button');
+        if (xb) { var x = xb.getAttribute('data-x'); if (x === 'csv') ctl.exportCsv(); else if (x === 'xlsx') ctl.exportExcel(); else ctl.print(); return; }
         var td = e.target.closest('td');
         if (!td) return;
         var tr = td.parentElement;
@@ -400,6 +447,179 @@ function WBRuntime() {
   }
 
   function escH(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+
+  /* ---------------- Export, print ---------------- */
+  function cellVal(r, cols, c, i) { var v = Array.isArray(r) ? r[i] : r[c]; return v == null ? '' : (typeof v === 'object' ? JSON.stringify(v) : v); }
+  function toCsv(cols, rows) {
+    var q = function (v) { v = String(v); return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+    return [cols.map(q).join(',')].concat(rows.map(function (r) { return cols.map(function (c, i) { return q(cellVal(r, cols, c, i)); }).join(','); })).join('\r\n');
+  }
+  function fileName(file, base, ext) { file = String(file || base || 'export').replace(/[\\/:*?"<>|]+/g, '-'); return /\.\w+$/.test(file) ? file : file + '.' + ext; }
+  function download(name, blob) {
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+  /* A real .xlsx file (Excel, Google Sheets, LibreOffice) made without any library */
+  var CRC = null;
+  function crc32(b) {
+    if (!CRC) { CRC = []; for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; CRC[n] = c >>> 0; } }
+    var x = 0xFFFFFFFF; for (var i = 0; i < b.length; i++) x = CRC[(x ^ b[i]) & 255] ^ (x >>> 8); return (x ^ 0xFFFFFFFF) >>> 0;
+  }
+  function zipStore(files) {
+    var enc = new TextEncoder(), parts = [], central = [], off = 0;
+    var u16 = function (v) { return [v & 255, (v >>> 8) & 255]; }, u32 = function (v) { return [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255]; };
+    files.forEach(function (f) {
+      var name = enc.encode(f.name), data = enc.encode(f.text), crc = crc32(data);
+      var head = [].concat(u32(0x04034b50), u16(20), u16(0), u16(0), u16(0), u16(33), u32(crc), u32(data.length), u32(data.length), u16(name.length), u16(0));
+      parts.push(new Uint8Array(head), name, data);
+      central.push(new Uint8Array([].concat(u32(0x02014b50), u16(20), u16(20), u16(0), u16(0), u16(0), u16(33), u32(crc), u32(data.length), u32(data.length), u16(name.length), u16(0), u16(0), u16(0), u16(0), u32(0), u32(off))), name);
+      off += head.length + name.length + data.length;
+    });
+    var csize = central.reduce(function (a, b) { return a + b.length; }, 0);
+    return parts.concat(central, [new Uint8Array([].concat(u32(0x06054b50), u16(0), u16(0), u16(files.length), u16(files.length), u32(csize), u32(off), u16(0)))]);
+  }
+  function xlsxBlob(cols, rows, sheet) {
+    var X = function (v) { return String(v).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, ''); };
+    var colName = function (i) { var s = ''; i++; while (i > 0) { var m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
+    var cell = function (v, r, c, bold) {
+      var ref = colName(c) + r;
+      if (typeof v === 'number' && isFinite(v)) return '<c r="' + ref + '"><v>' + v + '</v></c>';
+      if (typeof v === 'boolean') return '<c r="' + ref + '" t="b"><v>' + (v ? 1 : 0) + '</v></c>';
+      return '<c r="' + ref + '" t="inlineStr"' + (bold ? ' s="1"' : '') + '><is><t xml:space="preserve">' + X(v) + '</t></is></c>';
+    };
+    var xmlRows = ['<row r="1">' + cols.map(function (c, i) { return cell(c, 1, i, true); }).join('') + '</row>'];
+    rows.forEach(function (r, ri) { xmlRows.push('<row r="' + (ri + 2) + '">' + cols.map(function (c, i) { var v = Array.isArray(r) ? r[i] : r[c]; return v == null ? '' : cell(typeof v === 'object' ? JSON.stringify(v) : v, ri + 2, i); }).join('') + '</row>'); });
+    var name = X(String(sheet || 'Sheet1').replace(/[\\\/?*\[\]:]/g, ' ').slice(0, 31) || 'Sheet1');
+    var files = [
+      { name: '[Content_Types].xml', text: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>' },
+      { name: '_rels/.rels', text: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>' },
+      { name: 'xl/workbook.xml', text: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="' + name + '" sheetId="1" r:id="rId1"/></sheets></workbook>' },
+      { name: 'xl/_rels/workbook.xml.rels', text: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>' },
+      { name: 'xl/styles.xml', text: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>' },
+      { name: 'xl/worksheets/sheet1.xml', text: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>' + xmlRows.join('') + '</sheetData></worksheet>' }
+    ];
+    return new Blob(zipStore(files), { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  }
+  function tableHtml(cols, rows) {
+    return '<table><thead><tr>' + cols.map(function (c) { return '<th>' + escH(c) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      rows.map(function (r) { return '<tr>' + cols.map(function (c, i) { return '<td>' + escH(cellVal(r, cols, c, i)) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>';
+  }
+  /* Print some HTML on its own page (the browser's print window also offers "Save as PDF") */
+  var PRINT_CSS = 'body{font:10pt "Segoe UI",Arial,sans-serif;color:#000;margin:16px}h1{font-size:15pt;margin:0 0 10px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #bbb;padding:4px 6px;text-align:left}th{background:#eee}';
+  function printHtml(title, html, css) {
+    var fr = document.createElement('iframe');
+    fr.setAttribute('aria-hidden', 'true');
+    fr.style.cssText = 'position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0';
+    document.body.appendChild(fr);
+    var d = fr.contentWindow.document;
+    d.open(); d.write(/^<!DOCTYPE/i.test(html) ? html : '<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + escH(title) + '</title><style>' + (css || PRINT_CSS) + '</style></head><body>' + html + '</body></html>'); d.close();
+    setTimeout(function () {
+      try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (e) { report(e); }
+      setTimeout(function () { fr.remove(); }, 60000);
+    }, 250);
+    return fr;
+  }
+
+  /* ---------------- Validation ---------------- */
+  var VMSG = { required: 'This field is required.', pick: 'Please choose one.', check: 'Please tick this box.', email: 'Enter a valid email address.', phone: 'Enter a valid phone number.', number: 'Enter a number.', integer: 'Enter a whole number.', date: 'Enter a valid date.', url: 'Enter a web address that starts with https://', pattern: 'This is not in the right format.' };
+  function isoToday() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function fieldError(el) {
+    var c = wrap(el), t = c.type, custom = el.getAttribute('data-error');
+    var req = el.hasAttribute('data-required'), kind = el.getAttribute('data-validate') || '';
+    var min = el.getAttribute('data-min'), max = el.getAttribute('data-max');
+    var fail = function (m) { return custom || m; };
+    if (t === 'CheckBox') return req && !c.checked ? fail(VMSG.check) : '';
+    if (t === 'ComboBox' || t === 'ListBox') return req && (el.selectedIndex < 0 || c.text === '') ? fail(VMSG.pick) : '';
+    var v = String(t === 'RichTextBox' ? c.text : (el.value == null ? '' : el.value)).trim();
+    if (v === '') return req ? fail(VMSG.required) : '';
+    if (t === 'DateTimePicker') kind = 'date';
+    if (t === 'NumericUpDown') kind = 'number';
+    var numeric = kind === 'number' || kind === 'integer';
+    if (kind === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) return fail(VMSG.email);
+    if (kind === 'phone' && !(/^\+?[\d\s().-]+$/.test(v) && v.replace(/\D/g, '').length >= 7 && v.replace(/\D/g, '').length <= 15)) return fail(VMSG.phone);
+    if (kind === 'number' && !(v !== '' && isFinite(Number(v)))) return fail(VMSG.number);
+    if (kind === 'integer' && !/^-?\d+$/.test(v)) return fail(VMSG.integer);
+    if (kind === 'date' && isNaN(Date.parse(v))) return fail(VMSG.date);
+    if (kind === 'url' && !/^https?:\/\/[^\s/.]+\.[^\s]+$/i.test(v)) return fail(VMSG.url);
+    if (kind === 'pattern') { var re = null; try { re = new RegExp(el.getAttribute('data-pattern') || ''); } catch (e) { re = null; } if (re && !re.test(v)) return fail(VMSG.pattern); }
+    if (kind === 'date') {
+      var dmin = min === 'today' ? isoToday() : min, dmax = max === 'today' ? isoToday() : max;
+      if (dmin && v < dmin) return fail('Pick ' + dmin + ' or later.');
+      if (dmax && v > dmax) return fail('Pick ' + dmax + ' or earlier.');
+      return '';
+    }
+    if (numeric) {
+      if (min !== null && min !== '' && Number(v) < Number(min)) return fail('Must be ' + min + ' or more.');
+      if (max !== null && max !== '' && Number(v) > Number(max)) return fail('Must be ' + max + ' or less.');
+      return '';
+    }
+    if (min && v.length < Number(min)) return fail('Type at least ' + min + ' characters.');
+    if (max && v.length > Number(max)) return fail('Type at most ' + max + ' characters.');
+    return '';
+  }
+  function showError(el, msg) {
+    var hint = document.getElementById(el.id + '-err');
+    if (!msg) {
+      el.classList.remove('wb-invalid'); el.removeAttribute('aria-invalid');
+      if (hint) hint.remove();
+      return;
+    }
+    el.classList.add('wb-invalid'); el.setAttribute('aria-invalid', 'true');
+    if (!hint) {
+      hint = document.createElement('div');
+      hint.id = el.id + '-err'; hint.className = 'wb-err'; hint.setAttribute('role', 'alert');
+      el.insertAdjacentElement('afterend', hint);
+      var focusable = el.matches('input,select,textarea') ? el : el.querySelector('input,[contenteditable]');
+      if (focusable) focusable.setAttribute('aria-describedby', hint.id);
+    }
+    hint.textContent = msg;
+    hint.style.left = el.offsetLeft + 'px';
+    hint.style.top = (el.offsetTop + el.offsetHeight + 1) + 'px';
+    hint.style.order = getComputedStyle(el).order;
+  }
+  function validationError() { var e = new Error('Please fix the fields marked in red.'); e.wbValidation = true; return e; }
+  document.addEventListener('input', recheck, true);
+  document.addEventListener('change', recheck, true);
+  function recheck(e) {
+    var el = e.target && e.target.closest ? e.target.closest('.wb-invalid') : null;
+    if (el) showError(el, fieldError(el));
+  }
+
+  /* ---------------- Reports ---------------- */
+  var Report = {
+    get list() { return Object.keys(window.WB_REPORTS || {}); },
+    def: function (name) { var d = (window.WB_REPORTS || {})[name]; if (!d) throw new Error('Report "' + name + '" was not found.'); return d; },
+    /* rows: an array, or { column: value } to pick rows from the report's table, or nothing for all rows */
+    rows: function (name, rows) {
+      var d = Report.def(name);
+      if (Array.isArray(rows)) return Promise.resolve(rows);
+      if (!d.table) return Promise.resolve([]);
+      return data.list(d.table).then(function (all) {
+        if (!rows || typeof rows !== 'object') return all || [];
+        return (all || []).filter(function (r) { return Object.keys(rows).every(function (k) { return String(r[k]) === String(rows[k]); }); });
+      });
+    },
+    html: function (name, rows, vars) { return Report.rows(name, rows).then(function (r) { return window.WBReportHtml(Report.def(name), r, vars || {}, { currency: CFG.currency }); }); },
+    print: function (name, rows, vars) { return Report.html(name, rows, vars).then(function (h) { printHtml(Report.def(name).title || name, h); }); },
+    show: function (name, rows, vars) {
+      return Report.html(name, rows, vars).then(function (h) {
+        var back = document.createElement('div');
+        back.className = 'wb-mb-back wb-report-back';
+        back.innerHTML = '<div class="wb-report-win" role="dialog" aria-modal="true" aria-label="' + escH(Report.def(name).title || name) + '"><div class="wb-report-bar"><b>' + escH(Report.def(name).title || name) + '</b><button type="button" class="wb-btn" data-r="print">Print / Save as PDF</button><button type="button" class="wb-btn" data-r="close">Close</button></div><iframe title="Report"></iframe></div>';
+        document.body.appendChild(back);
+        var fr = back.querySelector('iframe');
+        fr.srcdoc = h;
+        back.addEventListener('click', function (e) {
+          var b = e.target.closest('[data-r]');
+          if (!b) return;
+          if (b.getAttribute('data-r') === 'print') { fr.contentWindow.focus(); fr.contentWindow.print(); } else back.remove();
+        });
+        back.querySelector('[data-r=close]').focus();
+      });
+    }
+  };
 
   function makeTimer(interval, enabled) {
     var h = null, ticks = [];
@@ -543,6 +763,28 @@ function WBRuntime() {
       fields: function (table) {
         return Array.prototype.filter.call(el.querySelectorAll('[data-field]'), function (x) { return !table || x.getAttribute('data-field').split('.')[0] === table; });
       },
+      /* Validation: marks wrong fields in red and returns true when every field is right */
+      validate: function (table) {
+        var bad = null;
+        Array.prototype.forEach.call(el.querySelectorAll('[data-required],[data-validate],[data-min],[data-max]'), function (x) {
+          if (table && (x.getAttribute('data-field') || '').split('.')[0] !== table) return;
+          if (x.style.display === 'none' || x.disabled) { showError(x, ''); return; }
+          var m = fieldError(x);
+          showError(x, m);
+          if (m && !bad) bad = x;
+        });
+        if (bad) {
+          var page = bad.closest('.wb-tabpage[hidden]');
+          if (page) { var tabs = page.closest('.wb-tabs'); selectTab(tabs, Number(page.getAttribute('data-page')), true); }
+          var fx = bad.matches('input,select,textarea') ? bad : (bad.querySelector('input,[contenteditable]') || bad);
+          try { fx.focus(); } catch (e) { /* ignore */ }
+        }
+        return !bad;
+      },
+      clearErrors: function () { Array.prototype.forEach.call(el.querySelectorAll('.wb-invalid'), function (x) { showError(x, ''); }); },
+      /* ListSource: fill every list that reads from a table */
+      loadLists: function () { return Promise.all(Array.prototype.map.call(el.querySelectorAll('[data-list-source]'), function (x) { return wrap(x).loadItems(); })); },
+      print: function () { window.print(); },
       getRecord: function (table) {
         var rec = {};
         f.fields(table).forEach(function (x) {
@@ -550,7 +792,8 @@ function WBRuntime() {
           if (c.type === 'RadioButton') { if (c.checked) rec[col] = c.text; return; }
           if (c.type === 'CheckBox') { rec[col] = c.checked; return; }
           if (c.type === 'NumericUpDown') { rec[col] = c.value; return; }
-          if (c.type === 'DataGridView' || c.type === 'PictureBox') return;
+          if (c.type === 'ComboBox' || c.type === 'ListBox') { rec[col] = c.selectedValue; return; }
+          if (c.type === 'DataGridView' || c.type === 'PictureBox' || c.type === 'Chart') return;
           rec[col] = c.text;
         });
         return rec;
@@ -563,13 +806,15 @@ function WBRuntime() {
           if (!(col in rec)) return;
           if (c.type === 'RadioButton') { c.checked = String(rec[col]) === c.text; return; }
           if (c.type === 'CheckBox') { c.checked = !!rec[col] && rec[col] !== '0'; return; }
-          if (c.type === 'DataGridView') return;
+          if (c.type === 'DataGridView' || c.type === 'Chart') return;
+          if (c.type === 'ComboBox' || c.type === 'ListBox') { c.selectedValue = rec[col]; return; }
           if (c.type === 'PictureBox') { if (rec[col]) c.image = rec[col]; return; }
           c.text = rec[col];
         });
       },
       clear: function (table) {
         f.currentId = null;
+        f.clearErrors();
         f.fields(table).forEach(function (x) {
           var c = wrap(x);
           if (c.type === 'CheckBox' || c.type === 'RadioButton') c.checked = false;
@@ -579,6 +824,7 @@ function WBRuntime() {
       },
       /* Save the record: insert when new, update when loaded from a row */
       save: function (table) {
+        if (!f.validate(table)) return Promise.reject(validationError());
         var rec = f.getRecord(table);
         if (f.currentId != null) return data.update(table, f.currentId, rec).then(function () { return Object.assign({ id: f.currentId }, rec); });
         return data.insert(table, rec).then(function (row) { f.currentId = row && row.id != null ? row.id : null; return row; });
@@ -588,6 +834,32 @@ function WBRuntime() {
         return data.remove(table, f.currentId).then(function () { f.clear(table); return true; });
       }
     };
+    /* Master-detail grids follow their master */
+    Array.prototype.forEach.call(el.querySelectorAll('.wb-grid[data-master]'), function (g) {
+      var m = document.getElementById(g.getAttribute('data-master'));
+      if (!m) return;
+      var detail = wrap(g), master = wrap(m);
+      var go = function () { detail.loadDetail().catch(report); };
+      master.on(master.type === 'DataGridView' ? 'rowenter' : 'change', go);
+      if (master.type === 'DataGridView') master.on('wbdata', function () { detail.dataSource = []; });
+    });
+    /* Buttons with Action = print or report */
+    Array.prototype.forEach.call(el.querySelectorAll('[data-action]'), function (b) {
+      b.addEventListener('click', function () {
+        if (b.getAttribute('data-action') === 'print') { f.print(); return; }
+        var r = b.getAttribute('data-report');
+        if (r) Report.show(r).catch(report);
+      });
+    });
+    /* Native PHP pages: check the fields before the form is sent (Delete, New and Cancel buttons skip the check) */
+    if (el.tagName === 'FORM') {
+      el.setAttribute('novalidate', '');
+      el.addEventListener('submit', function (e) {
+        var sb = e.submitter;
+        if (sb && (sb.hasAttribute('formnovalidate') || /delete|remove|cancel|new|clear|search|logout/i.test((sb.name || '') + ' ' + (sb.id || '')))) return;
+        if (!f.validate()) e.preventDefault();
+      });
+    }
     return f;
   }
 
@@ -605,6 +877,7 @@ function WBRuntime() {
     });
   }
   function report(err) {
+    if (err && err.wbValidation) { console.info(err.message); return; }
     console.error(err);
     msgBox(err && err.message ? err.message : String(err), 'Error');
   }
@@ -616,7 +889,8 @@ function WBRuntime() {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run); else setTimeout(run, 0);
   }
 
-  window.WB = { version: '1.1', form: makeForm, open: openForm, wrap: wrap, wire: wire, ready: ready, report: report, MessageBox: MessageBox, data: data, api: api, auth: auth };
+  window.WB = { version: '1.2', form: makeForm, open: openForm, wrap: wrap, wire: wire, ready: ready, report: report, MessageBox: MessageBox, data: data, api: api, auth: auth, Report: Report, download: download, printHtml: printHtml };
+  window.Report = Report;
   window.MessageBox = MessageBox;
   window.data = data;
   window.api = api;

@@ -5,26 +5,26 @@
 
   /* Each type: name prefix, default size, default props, events (first = double-click default) */
   const TYPES = {
-    Button:         { group: 'Common', prefix: 'btn', w: 80, h: 28, props: { text: 'Button', action: 'none' }, events: ['Click', 'MouseEnter', 'MouseLeave'] },
+    Button:         { group: 'Common', prefix: 'btn', w: 80, h: 28, props: { text: 'Button', action: 'none', report: '' }, events: ['Click', 'MouseEnter', 'MouseLeave'] },
     Label:          { group: 'Common', prefix: 'lbl', w: 100, h: 20, props: { text: 'Label', textAlign: 'left' }, events: ['Click', 'DoubleClick'] },
-    TextBox:        { group: 'Common', prefix: 'txt', w: 160, h: 24, props: { text: '', placeholder: '', password: false, multiline: false, readOnly: false, maxLength: 0 }, events: ['TextChanged', 'KeyDown', 'Enter', 'Leave'] },
-    CheckBox:       { group: 'Common', prefix: 'chk', w: 130, h: 22, props: { text: 'CheckBox', checked: false }, events: ['CheckedChanged', 'Click'] },
+    TextBox:        { group: 'Common', prefix: 'txt', w: 160, h: 24, props: { text: '', placeholder: '', password: false, multiline: false, readOnly: false, maxLength: 0, required: false, validate: 'none', pattern: '', minValue: '', maxValue: '', errorText: '' }, events: ['TextChanged', 'KeyDown', 'Enter', 'Leave'] },
+    CheckBox:       { group: 'Common', prefix: 'chk', w: 130, h: 22, props: { text: 'CheckBox', checked: false, required: false, errorText: '' }, events: ['CheckedChanged', 'Click'] },
     RadioButton:    { group: 'Common', prefix: 'rdo', w: 130, h: 22, props: { text: 'RadioButton', checked: false, group: 'group1' }, events: ['CheckedChanged'] },
-    ComboBox:       { group: 'Common', prefix: 'cbo', w: 160, h: 24, props: { items: ['Item 1', 'Item 2', 'Item 3'], selectedIndex: 0 }, events: ['SelectedIndexChanged'] },
-    ListBox:        { group: 'Common', prefix: 'lst', w: 160, h: 96, props: { items: ['Item 1', 'Item 2', 'Item 3'], selectedIndex: -1 }, events: ['SelectedIndexChanged', 'DoubleClick'] },
-    DateTimePicker: { group: 'Common', prefix: 'dtp', w: 160, h: 24, props: { value: '' }, events: ['ValueChanged'] },
-    NumericUpDown:  { group: 'Common', prefix: 'num', w: 100, h: 24, props: { value: 0, min: 0, max: 100, step: 1 }, events: ['ValueChanged'] },
+    ComboBox:       { group: 'Common', prefix: 'cbo', w: 160, h: 24, props: { items: ['Item 1', 'Item 2', 'Item 3'], selectedIndex: 0, listSource: '', valueMember: '', required: false, errorText: '' }, events: ['SelectedIndexChanged'] },
+    ListBox:        { group: 'Common', prefix: 'lst', w: 160, h: 96, props: { items: ['Item 1', 'Item 2', 'Item 3'], selectedIndex: -1, listSource: '', valueMember: '', required: false, errorText: '' }, events: ['SelectedIndexChanged', 'DoubleClick'] },
+    DateTimePicker: { group: 'Common', prefix: 'dtp', w: 160, h: 24, props: { value: '', required: false, minValue: '', maxValue: '', errorText: '' }, events: ['ValueChanged'] },
+    NumericUpDown:  { group: 'Common', prefix: 'num', w: 100, h: 24, props: { value: 0, min: 0, max: 100, step: 1, required: false, errorText: '' }, events: ['ValueChanged'] },
     LinkLabel:      { group: 'Common', prefix: 'lnk', w: 100, h: 20, props: { text: 'LinkLabel', href: '#' }, events: ['Click'] },
     PictureBox:     { group: 'Common', prefix: 'pic', w: 120, h: 100, props: { image: '', sizeMode: 'zoom', alt: '' }, events: ['Click'] },
     ProgressBar:    { group: 'Common', prefix: 'prg', w: 160, h: 20, props: { value: 40, max: 100 }, events: [] },
     HtmlBox:        { group: 'Common', prefix: 'html', w: 200, h: 80, props: { html: '<b>Your HTML</b>' }, events: [] },
-    RichTextBox:    { group: 'Common', prefix: 'rtb', w: 260, h: 120, props: { html: '', toolbar: true, readOnly: false }, events: ['TextChanged'] },
+    RichTextBox:    { group: 'Common', prefix: 'rtb', w: 260, h: 120, props: { html: '', toolbar: true, readOnly: false, required: false, errorText: '' }, events: ['TextChanged'] },
     MenuStrip:      { group: 'Menus & toolbars', prefix: 'mnu', w: 300, h: 26, props: { items: ['File: New, Open, -, Exit', 'Help: About'], dock: 'Top' }, events: ['ItemClicked'] },
     StatusStrip:    { group: 'Menus & toolbars', prefix: 'sts', w: 300, h: 24, props: { items: ['Ready'], dock: 'Bottom' }, events: ['Click'] },
     GroupBox:       { group: 'Containers', prefix: 'grp', w: 240, h: 120, container: true, props: { text: 'GroupBox' }, events: [] },
     Panel:          { group: 'Containers', prefix: 'pnl', w: 240, h: 120, container: true, props: { borderStyle: 'fixedSingle' }, events: ['Click'] },
     TabControl:     { group: 'Containers', prefix: 'tab', w: 320, h: 200, container: true, tabs: true, props: { tabs: ['Page 1', 'Page 2'], selectedIndex: 0 }, events: ['SelectedIndexChanged'] },
-    DataGridView:   { group: 'Data', prefix: 'dgv', w: 360, h: 150, props: { columns: ['id', 'name', 'email'], autoLoad: true }, events: ['CellClick', 'RowEnter'] },
+    DataGridView:   { group: 'Data', prefix: 'dgv', w: 360, h: 150, props: { columns: ['id', 'name', 'email'], autoLoad: true, exportButtons: false, masterControl: '', detailKey: '' }, events: ['CellClick', 'RowEnter'] },
     Chart:          { group: 'Data', prefix: 'cht', w: 320, h: 200, props: { chartType: 'bar', title: '', labels: ['Jan', 'Feb', 'Mar', 'Apr'], values: ['12', '19', '7', '15'], labelField: '', valueField: '', autoLoad: false }, events: ['Click'] },
     Timer:          { group: 'Components', prefix: 'tmr', w: 0, h: 0, nonVisual: true, props: { interval: 1000, enabledAtStart: false }, events: ['Tick'] }
   };
@@ -33,6 +33,12 @@
 
   /* Property grid rows */
   const P = (key, label, group, type, extra) => Object.assign({ key, label, group, type }, extra || {});
+  const REQ = (label) => P('required', label || 'Required', 'Validation', 'bool');
+  const ERR = P('errorText', 'Error message', 'Validation', 'text', { hint: 'Empty = a standard message' });
+  const LOOKUP = [
+    P('listSource', 'ListSource (table.column)', 'Data', 'text', { hint: 'Fill the list from a table, for example categories.name' }),
+    P('valueMember', 'ValueMember (column to save)', 'Data', 'text', { hint: 'Empty = save the shown text. id = save the row id' })
+  ];
   const PROPS = {
     _common: [
       P('text', 'Text', 'Appearance', 'text'),
@@ -53,26 +59,32 @@
       P('tooltip', 'ToolTip', 'Behavior', 'text'),
       P('dataField', 'DataField', 'Data', 'text', { hint: 'table.column, for example customers.name' })
     ],
-    Button: [P('action', 'Action', 'Behavior', 'select', { options: ['none', 'submit', 'reset'] })],
+    Button: [P('action', 'Action', 'Behavior', 'select', { options: ['none', 'submit', 'reset', 'print', 'report'], hint: 'print = print this form. report = print the report named below' }), P('report', 'Report to print', 'Behavior', 'text', { hint: 'Report name, for example SalesReport' })],
     Label: [P('textAlign', 'TextAlign', 'Appearance', 'select', { options: ['left', 'center', 'right'] })],
-    TextBox: [P('placeholder', 'Placeholder', 'Appearance', 'text'), P('password', 'Password', 'Behavior', 'bool'), P('multiline', 'Multiline', 'Behavior', 'bool'), P('readOnly', 'ReadOnly', 'Behavior', 'bool'), P('maxLength', 'MaxLength (0 = none)', 'Behavior', 'number', { min: 0, max: 100000 })],
-    CheckBox: [P('checked', 'Checked', 'Behavior', 'bool')],
+    TextBox: [P('placeholder', 'Placeholder', 'Appearance', 'text'), P('password', 'Password', 'Behavior', 'bool'), P('multiline', 'Multiline', 'Behavior', 'bool'), P('readOnly', 'ReadOnly', 'Behavior', 'bool'), P('maxLength', 'MaxLength (0 = none)', 'Behavior', 'number', { min: 0, max: 100000 }),
+      REQ(), P('validate', 'Must be', 'Validation', 'select', { options: ['none', 'email', 'phone', 'number', 'integer', 'date', 'url', 'pattern'] }),
+      P('pattern', 'Pattern (regular expression)', 'Validation', 'text', { hint: 'Used when Must be = pattern, for example ^[A-Z]{3}-\\d{4}$' }),
+      P('minValue', 'Min (length, or value for numbers)', 'Validation', 'text'), P('maxValue', 'Max (length, or value for numbers)', 'Validation', 'text'), ERR],
+    CheckBox: [P('checked', 'Checked', 'Behavior', 'bool'), REQ('Must be checked'), ERR],
     RadioButton: [P('checked', 'Checked', 'Behavior', 'bool'), P('group', 'Group name', 'Behavior', 'text')],
-    ComboBox: [P('items', 'Items (one per line)', 'Data', 'list'), P('selectedIndex', 'SelectedIndex', 'Data', 'number', { min: -1, max: 9999 })],
-    ListBox: [P('items', 'Items (one per line)', 'Data', 'list'), P('selectedIndex', 'SelectedIndex', 'Data', 'number', { min: -1, max: 9999 })],
-    DateTimePicker: [P('value', 'Value (YYYY-MM-DD)', 'Data', 'text')],
-    NumericUpDown: [P('value', 'Value', 'Data', 'number'), P('min', 'Minimum', 'Data', 'number'), P('max', 'Maximum', 'Data', 'number'), P('step', 'Increment', 'Data', 'number')],
+    ComboBox: [P('items', 'Items (one per line)', 'Data', 'list'), P('selectedIndex', 'SelectedIndex', 'Data', 'number', { min: -1, max: 9999 })].concat(LOOKUP, [REQ('Required (must pick one)'), ERR]),
+    ListBox: [P('items', 'Items (one per line)', 'Data', 'list'), P('selectedIndex', 'SelectedIndex', 'Data', 'number', { min: -1, max: 9999 })].concat(LOOKUP, [REQ('Required (must pick one)'), ERR]),
+    DateTimePicker: [P('value', 'Value (YYYY-MM-DD)', 'Data', 'text'), REQ(), P('minValue', 'Earliest date (YYYY-MM-DD or today)', 'Validation', 'text'), P('maxValue', 'Latest date (YYYY-MM-DD or today)', 'Validation', 'text'), ERR],
+    NumericUpDown: [P('value', 'Value', 'Data', 'number'), P('min', 'Minimum', 'Data', 'number'), P('max', 'Maximum', 'Data', 'number'), P('step', 'Increment', 'Data', 'number'), REQ(), ERR],
     LinkLabel: [P('href', 'Link (href)', 'Behavior', 'text')],
     PictureBox: [P('image', 'Image', 'Appearance', 'image'), P('sizeMode', 'SizeMode', 'Appearance', 'select', { options: ['normal', 'stretch', 'zoom', 'center', 'cover'] }), P('alt', 'AltText', 'Appearance', 'text')],
     ProgressBar: [P('value', 'Value', 'Data', 'number'), P('max', 'Maximum', 'Data', 'number')],
     HtmlBox: [P('html', 'HTML', 'Appearance', 'textarea')],
-    RichTextBox: [P('html', 'Text (HTML)', 'Appearance', 'textarea'), P('toolbar', 'Show toolbar', 'Appearance', 'bool'), P('readOnly', 'ReadOnly', 'Behavior', 'bool')],
+    RichTextBox: [P('html', 'Text (HTML)', 'Appearance', 'textarea'), P('toolbar', 'Show toolbar', 'Appearance', 'bool'), P('readOnly', 'ReadOnly', 'Behavior', 'bool'), REQ(), ERR],
     MenuStrip: [P('items', 'Menus (one per line: Menu: Item, Item)', 'Data', 'list', { hint: 'Item => FormName opens that form' })],
     StatusStrip: [P('items', 'Panels (one per line)', 'Data', 'list')],
     TabControl: [P('tabs', 'Tab pages (one per line)', 'Data', 'list'), P('selectedIndex', 'SelectedIndex', 'Behavior', 'number', { min: 0, max: 50 })],
     Chart: [P('chartType', 'ChartType', 'Appearance', 'select', { options: ['bar', 'line', 'pie', 'doughnut'] }), P('title', 'Title', 'Appearance', 'text'), P('labels', 'Labels (one per line)', 'Data', 'list'), P('values', 'Values (one per line)', 'Data', 'list'), P('labelField', 'LabelField (from DataField table)', 'Data', 'text'), P('valueField', 'ValueField', 'Data', 'text'), P('autoLoad', 'Load data at start', 'Data', 'bool')],
     Panel: [P('borderStyle', 'BorderStyle', 'Appearance', 'select', { options: ['none', 'fixedSingle'] })],
-    DataGridView: [P('columns', 'Columns (one per line)', 'Data', 'list'), P('autoLoad', 'Load data at start', 'Data', 'bool')],
+    DataGridView: [P('columns', 'Columns (one per line)', 'Data', 'list'), P('autoLoad', 'Load data at start', 'Data', 'bool'),
+      P('exportButtons', 'Show Print, CSV and Excel buttons', 'Appearance', 'bool'),
+      P('masterControl', 'Master (grid or list name)', 'Master-detail', 'text', { hint: 'Show only rows that belong to the row picked there, for example dgvCustomers' }),
+      P('detailKey', 'DetailKey (column with the master id)', 'Master-detail', 'text', { hint: 'For example customer_id' })],
     Timer: [P('interval', 'Interval (ms)', 'Behavior', 'number', { min: 10, max: 3600000 }), P('enabledAtStart', 'Start automatically', 'Behavior', 'bool')]
   };
   /* Which common props make no sense per type */
@@ -141,7 +153,25 @@
     const nm = opts.native && col ? ' name="' + esc(col) + '"' : (opts.native && opts.nameAll ? ' name="' + id + '"' : '');
     const phpVal = (fallback) => opts.native && col ? '<?= h($row[\'' + col.replace(/'/g, '') + '\'] ?? ' + phpStr(fallback) + ') ?>' : esc(fallback);
     const df = (!opts.designer && p.dataField && /^[A-Za-z_][\w]*\.[A-Za-z_][\w]*$/.test(p.dataField)) ? ' data-field="' + esc(p.dataField) + '"' : '';
-    const base = ' id="' + id + '"' + tip + ti + dis + inert + df;
+    /* validation and data hints, read by the runtime (not in the designer) */
+    let vd = '';
+    if (!opts.designer) {
+      if (p.required) vd += ' data-required="1"';
+      if (p.validate && p.validate !== 'none') vd += ' data-validate="' + esc(p.validate) + '"';
+      if (p.validate === 'pattern' && p.pattern) vd += ' data-pattern="' + esc(p.pattern) + '"';
+      if (p.minValue !== undefined && String(p.minValue).trim() !== '') vd += ' data-min="' + esc(String(p.minValue).trim()) + '"';
+      if (p.maxValue !== undefined && String(p.maxValue).trim() !== '') vd += ' data-max="' + esc(String(p.maxValue).trim()) + '"';
+      if (vd && p.errorText) vd += ' data-error="' + esc(p.errorText) + '"';
+      if (p.listSource && /^[A-Za-z_]\w*\.[A-Za-z_]\w*$/.test(p.listSource)) vd += ' data-list-source="' + esc(p.listSource) + '"' + (p.valueMember && /^[A-Za-z_]\w*$/.test(p.valueMember) ? ' data-value-member="' + esc(p.valueMember) + '"' : '');
+      if (c.type === 'Button' && (p.action === 'print' || p.action === 'report')) vd += ' data-action="' + p.action + '"' + (p.report ? ' data-report="' + esc(p.report) + '"' : '');
+      if (c.type === 'DataGridView') {
+        const t = String(p.dataField || '').split('.')[0];
+        if (/^[A-Za-z_]\w*$/.test(t)) vd += ' data-table="' + esc(t) + '"';
+        if (p.exportButtons) vd += ' data-export="1"';
+        if (p.masterControl && /^[A-Za-z_]\w*$/.test(p.masterControl)) vd += ' data-master="' + esc(p.masterControl) + '"' + (p.detailKey && /^[A-Za-z_]\w*$/.test(p.detailKey) ? ' data-detail-key="' + esc(p.detailKey) + '"' : '');
+      }
+    }
+    const base = ' id="' + id + '"' + tip + ti + dis + inert + df + vd;
     const items = Array.isArray(p.items) ? p.items : [];
     switch (c.type) {
       case 'Button': {
@@ -206,7 +236,8 @@
         let body = '';
         if (opts.designer) body = [1, 2, 3].map(() => '<tr>' + cols.map(() => '<td>&nbsp;</td>').join('') + '</tr>').join('');
         if (opts.native && opts.gridPhp) body = opts.gridPhp;
-        return '<div' + base + ' ' + cls('wb-grid') + ' data-columns="' + esc(cols.join(',')) + '"><table>' + head + '<tbody>' + body + '</tbody></table></div>';
+        const bar = p.exportButtons ? '<div class="wb-grid-bar"><button type="button" data-x="print"' + (opts.designer ? ' tabindex="-1"' : '') + '>Print</button><button type="button" data-x="csv"' + (opts.designer ? ' tabindex="-1"' : '') + '>CSV</button><button type="button" data-x="xlsx"' + (opts.designer ? ' tabindex="-1"' : '') + '>Excel</button></div>' : '';
+        return '<div' + base + ' ' + cls('wb-grid' + (p.exportButtons ? ' has-bar' : '')) + ' data-columns="' + esc(cols.join(',')) + '">' + bar + '<table>' + head + '<tbody>' + body + '</tbody></table></div>';
       }
       default:
         return '<div' + base + ' ' + cls('wb-unknown') + '></div>';

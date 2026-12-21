@@ -95,7 +95,7 @@
     body.innerHTML = `<label class="btn sm" style="width:100%;border-style:dashed;cursor:pointer">Upload image<input type="file" accept="image/*" multiple class="sr"></label>
       <div class="img-grid">${(p.images || []).map((img) => {
         const n = usage(img.name);
-        return '<div class="img-card" data-name="' + U.esc(img.name) + '"><div class="thumb" style="background-image:url(\'' + img.dataUrl + '\')" role="img" aria-label="' + U.esc(img.name) + '"></div><div class="meta"><b title="' + U.esc(img.name) + '">' + U.esc(img.name) + '</b>' + U.bytes(img.bytes || 0) + ' · ' + (n ? 'used ' + n + 'x' : '<span style="color:#a4262c">not used</span>') + '</div><div class="acts"><button type="button" data-a="use">Use</button><button type="button" data-a="del">Delete</button></div></div>';
+        return '<div class="img-card" data-name="' + U.esc(img.name) + '"><div class="thumb" style="background-image:url(\'' + img.dataUrl + '\')" role="img" aria-label="' + U.esc(img.name) + '"></div><div class="meta"><b title="' + U.esc(img.name) + '">' + U.esc(img.name) + '</b>' + U.bytes(img.bytes || 0) + ' · ' + (n ? 'used ' + n + 'x' : '<span style="color:var(--bad)">not used</span>') + '</div><div class="acts"><button type="button" data-a="use">Use</button><button type="button" data-a="del">Delete</button></div></div>';
       }).join('')}</div>
       ${(p.images || []).length ? '' : '<p class="hint" style="margin:10px 4px">No images yet.</p>'}
       <p class="hint" style="margin:10px 4px">Big photos are shrunk to 1600 px and saved as WebP. "Use" puts the image in the selected PictureBox, or adds a new one.</p>`;
@@ -566,7 +566,7 @@
     box.innerHTML = `<div class="code-head">
         <h2>Code</h2>
         <div class="tabs" role="tablist">${tabs.map((t) => '<button type="button" role="tab" data-c="' + t[0] + '" aria-selected="' + (Ed.codeTab === t[0]) + '">' + t[1] + '</button>').join('')}</div>
-        ${m.scope ? '<select id="codeScope" aria-label="Which file" style="min-height:30px;border:1px solid #d1d1d1;border-radius:4px"><option value="form"' + (Ed.codeScope === 'form' ? ' selected' : '') + '>This form</option><option value="all"' + (Ed.codeScope === 'all' ? ' selected' : '') + '>All forms</option></select>' : ''}
+        ${m.scope ? '<select id="codeScope" aria-label="Which file" style="min-height:30px;border:1px solid var(--line2);border-radius:4px"><option value="form"' + (Ed.codeScope === 'form' ? ' selected' : '') + '>This form</option><option value="all"' + (Ed.codeScope === 'all' ? ' selected' : '') + '>All forms</option></select>' : ''}
         <span class="where">${U.esc(m.where || '')}</span>
         <button type="button" class="btn sm" data-a="copy">Copy</button>
         <button type="button" class="icon-btn" data-a="toggle" aria-label="${Ed.codeOpen ? 'Minimize the code panel' : 'Restore the code panel'}" title="${Ed.codeOpen ? 'Minimize' : 'Restore'} (Ctrl+Alt+3)">${Ed.codeOpen ? '&#9662;' : '&#9652;'}</button>

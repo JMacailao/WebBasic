@@ -23,6 +23,12 @@
       WBEditor.mount(el, id);
       return;
     }
+    if (h.indexOf('#report/') === 0) {
+      if (!Store.project) { App.go('#signin'); return; }
+      document.title = 'WebBasic - Report';
+      WBReports.screen(el, h.split('/')[1]);
+      return;
+    }
     if (h === '#repo') { document.title = 'WebBasic - Choose repo'; await WBScreens.repo(el); return; }
     if (h === '#dashboard') {
       if (!Store.project) { App.go('#signin'); return; }
@@ -35,11 +41,13 @@
   };
 
   App.startOffline = async function () {
-    const name = await U.prompt('Work offline', 'Project name', 'My forms');
-    if (!name) return;
+    const node = U.el('<div><div class="field"><label class="lbl" for="npName">Project name</label><input id="npName" class="fld" value="My forms"></div><div class="field"><label class="lbl" for="npTpl">Start with</label>' + WBTemplates.selectHtml('npTpl', 'sample') + '</div></div>');
+    const res = await U.dialog({ title: 'Work offline', node, width: 560, buttons: [{ label: 'Cancel', value: null }, { label: 'Create', primary: true, value: (b) => ({ name: b.querySelector('#npName').value.trim(), tpl: b.querySelector('#npTpl').value }) }] });
+    if (!res || !res.name) return;
+    const name = res.name;
     const p = Store.defaults(name);
     await Store.use(p, Store.keyFor(null));
-    Store.addForm('CustomerEntry', true);
+    WBTemplates.apply(res.tpl);
     Store.log('Started project ' + name + ' on this device');
     await Store.saveNow();
     App.go('#dashboard');
@@ -71,7 +79,7 @@
     if (!n) { U.toast('Everything is already on GitHub.', 'ok'); return; }
     const node = U.el(`<div>
       <p>${n} file${n === 1 ? '' : 's'} will go to <b>${U.esc(p.repo.owner + '/' + p.repo.name)}</b> on branch <b>${U.esc(p.repo.branch || 'main')}</b> as one commit.</p>
-      <div style="max-height:180px;overflow:auto;background:#f7f7f7;border-radius:6px;padding:8px 10px;font:12.5px/1.6 var(--mono);margin-bottom:12px">${ch.changed.map((f) => U.esc(f.path)).join('<br>')}${ch.deletes.map((x) => '<br><span style="color:#a4262c">removed ' + U.esc(x) + '</span>').join('')}</div>
+      <div style="max-height:180px;overflow:auto;background:var(--panel2);border-radius:6px;padding:8px 10px;font:12.5px/1.6 var(--mono);margin-bottom:12px">${ch.changed.map((f) => U.esc(f.path)).join('<br>')}${ch.deletes.map((x) => '<br><span style="color:var(--bad)">removed ' + U.esc(x) + '</span>').join('')}</div>
       <label class="lbl" for="cmMsg">Commit message</label><input id="cmMsg" class="fld" value="Update forms from WebBasic">
       <p class="hint">.env never goes to GitHub.</p></div>`);
     const msg = await U.dialog({ title: 'Save to GitHub', node, buttons: [{ label: 'Cancel', value: null }, { label: 'Push to GitHub', primary: true, value: (b) => $('#cmMsg', b).value.trim() || 'Update forms from WebBasic' }] });
@@ -195,11 +203,14 @@
       <div class="field"><label class="lbl" for="stName">Project name</label><input id="stName" class="fld" value="${U.esc(p.name)}"></div>
       <div class="field"><label class="lbl" for="stFolder">Folder for forms</label><input id="stFolder" class="fld" value="${U.esc(p.formsFolder)}"><div class="hint">Usually forms/. Leave empty to put forms at the top of the repo.</div></div>
       <label class="check"><input type="checkbox" id="stPwa"${p.pwa ? ' checked' : ''}><span>Make the exported forms installable as an app (PWA)</span></label>
+      <div class="field" style="margin-top:14px"><label class="lbl" for="stCur">Money sign for your app</label><input id="stCur" class="fld" style="max-width:140px" value="${U.esc(p.currency || '')}" placeholder="for example ₱, $ or €"><div class="hint">Used by reports and the POS template. Leave empty for none.</div></div>
+      <h3 style="font-size:14px;margin:18px 0 6px">WebBasic look</h3>
+      <div class="field"><label class="lbl" for="stTheme">Appearance</label><select id="stTheme" class="fld" style="max-width:240px">${[['light', 'Light'], ['dark', 'Dark'], ['auto', 'Match my device']].map((o) => '<option value="' + o[0] + '"' + (App.appTheme() === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('')}</select></div>
       <h3 style="font-size:14px;margin:18px 0 6px">GitHub sign-in</h3>
       <p class="small">${GH.signedIn() ? 'Signed in' + (GH.user ? ' as <b>' + U.esc(GH.user.login) + '</b>' : '') + '.' : 'Not signed in.'} ${GH.oauthReady() ? '"Continue with GitHub" uses Supabase Auth.' : '"Continue with GitHub" is not set up yet, so sign-in uses a token.'}</p>
       <div class="row"><button type="button" class="btn sm" data-a="auth">Set up "Continue with GitHub"</button>${p.repo ? '<a class="btn sm" href="#repo">Switch repo</a>' : ''}</div>
       <h3 style="font-size:14px;margin:18px 0 6px">This device</h3>
-      <button type="button" class="btn sm" data-a="remove" style="color:#a4262c">Remove this project from this device</button>
+      <button type="button" class="btn sm" data-a="remove" style="color:var(--bad)">Remove this project from this device</button>
       <p class="hint">Files on GitHub are not touched.</p></div>`);
     node.onclick = async (e) => {
       const b = e.target.closest('[data-a]');
@@ -213,11 +224,13 @@
         App.go('#signin');
       }
     };
-    const res = await U.dialog({ title: 'Settings', node, width: 520, buttons: [{ label: 'Cancel', value: null }, { label: 'Save', primary: true, value: (b) => ({ name: $('#stName', b).value.trim(), folder: $('#stFolder', b).value.trim(), pwa: $('#stPwa', b).checked }) }] });
+    const res = await U.dialog({ title: 'Settings', node, width: 520, buttons: [{ label: 'Cancel', value: null }, { label: 'Save', primary: true, value: (b) => ({ name: $('#stName', b).value.trim(), folder: $('#stFolder', b).value.trim(), pwa: $('#stPwa', b).checked, currency: $('#stCur', b).value.trim(), theme: $('#stTheme', b).value }) }] });
     if (!res || !Store.project) return;
     p.name = res.name || p.name;
     p.formsFolder = res.folder;
     p.pwa = res.pwa;
+    p.currency = res.currency.slice(0, 6);
+    App.setAppTheme(res.theme);
     await Store.saveNow();
     App.route();
   };
@@ -230,6 +243,18 @@
     await App.installPrompt.userChoice;
     App.installPrompt = null;
   };
+
+  /* ---------- dark mode for WebBasic itself: light, dark, or match the device ---------- */
+  App.appTheme = () => U.pref.get('appTheme', 'light');
+  App.applyAppTheme = function () {
+    const t = App.appTheme();
+    const dark = t === 'dark' || (t === 'auto' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+    if (dark) document.documentElement.setAttribute('data-theme', 'dark'); else document.documentElement.removeAttribute('data-theme');
+    const m = document.querySelector('meta[name=theme-color]');
+    if (m) m.setAttribute('content', dark ? '#1b1b1f' : '#0067c0');
+  };
+  App.setAppTheme = function (t) { U.pref.set('appTheme', t); App.applyAppTheme(); };
+  if (window.matchMedia) { try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (App.appTheme() === 'auto') App.applyAppTheme(); }); } catch (e) { /* old browser */ } }
 
   /* ---------- start ---------- */
   async function boot() {

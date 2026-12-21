@@ -143,7 +143,20 @@
   };
 
   /* ---------- Optional: "Sign in with GitHub" through Supabase Auth ---------- */
-  GH.authConfig = () => U.pref.get('authSupabase', { url: '', key: '' });
+  /* This device's setting wins; otherwise the site-wide one in webbasic.config.js */
+  GH.siteAuthConfig = () => { const s = (window.WEBBASIC_CONFIG && window.WEBBASIC_CONFIG.githubSignIn) || {}; return { url: String(s.supabaseUrl || '').trim(), key: String(s.supabaseKey || '').trim() }; };
+  GH.authConfig = () => { const d = U.pref.get('authSupabase', { url: '', key: '' }); return d && d.url && d.key ? d : GH.siteAuthConfig(); };
+  /* Ask Supabase whether GitHub sign-in is turned on (public settings, no secrets) */
+  GH.checkAuthSetup = async function (c) {
+    c = c || GH.authConfig();
+    if (!/^https:\/\/[^/]+$/.test((c.url || '').replace(/\/$/, ''))) throw new Error('The Supabase URL should look like https://xxxx.supabase.co');
+    let r;
+    try { r = await fetch(c.url.replace(/\/$/, '') + '/auth/v1/settings', { headers: { apikey: c.key } }); } catch (e) { throw new Error('Could not reach Supabase. Check the URL and your internet connection.'); }
+    if (r.status === 401 || r.status === 403) throw new Error('Supabase did not accept the key. Copy the publishable (anon) key again.');
+    if (!r.ok) throw new Error('Supabase answered ' + r.status + '. Check the URL.');
+    const j = await r.json().catch(() => ({}));
+    return { github: !!(j.external && j.external.github) };
+  };
   GH.setAuthConfig = (c) => U.pref.set('authSupabase', c);
   GH.oauthReady = () => { const c = GH.authConfig(); return !!(c.url && c.key); };
 
@@ -168,6 +181,8 @@
   /* After GitHub sends the user back: pick up the GitHub token from the Supabase session */
   GH.oauthFinish = async function () {
     if (!GH.oauthReady()) return false;
+    const err = location.href.match(/[?&#]error_description=([^&#]*)/);
+    if (err) { history.replaceState(null, '', location.pathname + '#signin'); throw new Error('GitHub sign-in did not finish: ' + decodeURIComponent(err[1].replace(/\+/g, ' '))); }
     if (!/[?&#](code|access_token)=/.test(location.href)) return false;
     const sb = await sbClient();
     const { data } = await sb.auth.getSession();

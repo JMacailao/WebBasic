@@ -148,7 +148,7 @@
         <div class="hint">Separate with commas. Types: text, longtext, number, date, bool, email, password, list(A|B|C). <code>id</code> is added for you.</div></div>
       <label class="check"><input type="checkbox" id="wzGrid" checked><span>Show a list (grid) of all records</span></label>
       <label class="check"><input type="checkbox" id="wzSearch" checked><span>Add a search box</span></label>
-      <p class="hint" id="wzErr" style="color:#a4262c"></p>
+      <p class="hint" id="wzErr" style="color:var(--bad)"></p>
     </div>`);
     const tIn = $('#wzTable', node), fIn = $('#wzForm', node), cIn = $('#wzCols', node);
     const syncName = () => { if (!fIn.dataset.touched) fIn.value = Store.uniqueFormName(cap(tIn.value.trim() || 'Table') + 'Form'); };

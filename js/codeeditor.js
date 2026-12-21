@@ -9,23 +9,24 @@
   const COMMON = ['text', 'value', 'enabled', 'visible', 'backColor', 'foreColor', 'opacity', 'radius', 'focus()', 'on(event, handler)', 'el', 'name'];
   const BY_TYPE = {
     CheckBox: ['checked'], RadioButton: ['checked'],
-    ComboBox: ['items', 'selectedIndex', 'selectedItem'], ListBox: ['items', 'selectedIndex', 'selectedItem'],
-    DataGridView: ['dataSource', 'rows', 'selectedRow', 'selectedIndex', 'addRow(row)', 'clearRows()'],
+    ComboBox: ['items', 'selectedIndex', 'selectedItem', 'selectedValue', 'loadItems()'], ListBox: ['items', 'selectedIndex', 'selectedItem', 'selectedValue', 'loadItems()'],
+    DataGridView: ['dataSource', 'rows', 'selectedRow', 'selectedIndex', 'columns', 'addRow(row)', 'removeRow(index)', 'clearRows()', 'sum(column)', 'exportCsv(fileName)', 'exportExcel(fileName)', 'print(title)', 'toCsv()', 'loadDetail()'],
     PictureBox: ['image'], RichTextBox: ['html'], HtmlBox: ['html'], ProgressBar: ['value'],
     TabControl: ['selectedIndex'], StatusStrip: ['setPanel(index, text)'],
     Chart: ['setData(labels, values)', 'dataSource', 'redraw()'],
     Timer: ['start()', 'stop()', 'interval', 'enabled']
   };
   const OBJ = {
-    Form: ['getRecord(table)', 'setRecord(row, table)', 'save(table)', 'remove(table)', 'clear(table)', 'currentId', 'title', 'args', 'open(formName, args)', 'close()', 'ctl(name)', 'el'],
-    data: ['list(table)', 'get(table, id)', 'insert(table, record)', 'update(table, id, record)', 'remove(table, id)', 'client', 'provider'],
+    Form: ['getRecord(table)', 'setRecord(row, table)', 'save(table)', 'remove(table)', 'clear(table)', 'validate(table)', 'clearErrors()', 'loadLists()', 'print()', 'currentId', 'title', 'args', 'open(formName, args)', 'close()', 'ctl(name)', 'el'],
+    data: ['list(table)', 'get(table, id)', 'where(table, column, value)', 'insert(table, record)', 'update(table, id, record)', 'remove(table, id)', 'client', 'provider'],
+    Report: ['show(name, rows, values)', 'print(name, rows, values)', 'html(name, rows, values)', 'rows(name, filter)', 'list'],
     auth: ['signIn(email, password)', 'signUp(email, password)', 'signOut()', 'current()', 'require(roles)', 'user', 'role'],
     MessageBox: ['show(text, title)', 'confirm(text, title)'],
-    WB: ['open(formName, args)', 'form(name)', 'MessageBox', 'data', 'auth'],
+    WB: ['open(formName, args)', 'form(name)', 'MessageBox', 'data', 'auth', 'Report', 'download(fileName, blob)'],
     e: ['row', 'rowIndex', 'column', 'key', 'item', 'text', 'preventDefault()', 'target']
   };
   const KEYWORDS = ['async', 'await', 'function', 'const', 'let', 'var', 'if', 'else', 'for', 'of', 'in', 'while', 'return', 'try', 'catch', 'finally', 'true', 'false', 'null', 'new', 'typeof'];
-  const GLOBALS = ['Form', 'data', 'auth', 'MessageBox', 'WB', 'sender', 'e', 'console.log()', 'JSON', 'Math', 'Number', 'String', 'Date', 'setTimeout()'];
+  const GLOBALS = ['Form', 'data', 'auth', 'MessageBox', 'Report', 'WB', 'sender', 'e', 'console.log()', 'JSON', 'Math', 'Number', 'String', 'Date', 'setTimeout()'];
 
   function insertText(item) {
     const i = item.indexOf('(');

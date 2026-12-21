@@ -13,7 +13,8 @@
 
   function authOn(p) { return !!(p.forms && p.forms.some((f) => f.requireSignIn)); }
   function auth(p) { return Object.assign({ loginForm: 'LoginForm', allowSignUp: false, protectApi: true }, p.auth || {}); }
-  function bodyClass(f) { return 'wb-page' + (f.fillWindow ? ' wb-fill' : ''); }
+  function themeClass(p) { return p && p.theme && p.theme !== 'classic' ? 'wb-theme-' + p.theme : ''; }
+  function bodyClass(f, p) { const t = themeClass(p); return 'wb-page' + (f.fillWindow ? ' wb-fill' : '') + (t ? ' ' + t : ''); }
   function formClass(f) { return 'wb-form' + (f.showTitleBar === false ? ' no-frame' : '') + (f.requireSignIn ? ' wb-locked' : ''); }
   function cdnFor(p, prov) {
     if (prov === 'supabase') return CDN.supabase + '\n';
@@ -49,7 +50,21 @@
       }
       if (out[df.split('.')[0]] && out[df.split('.')[0]].forms.indexOf(f.name) < 0) out[df.split('.')[0]].forms.push(f.name);
     }));
+    p.forms.forEach((f) => f.controls.forEach((c) => {
+      const ls = String(c.props.listSource || '').trim();
+      if (/^\w+\.\w+$/.test(ls)) { add(ls.split('.')[0], ls.split('.')[1], 'text'); if (c.props.valueMember) add(ls.split('.')[0], c.props.valueMember, 'text'); }
+      if (c.type === 'DataGridView' && c.props.detailKey) add(String(c.props.dataField || '').split('.')[0], c.props.detailKey, 'number');
+    }));
+    Object.keys(p.extraTables || {}).forEach((t) => { add(t, null); Object.keys(p.extraTables[t] || {}).forEach((col) => add(t, col, p.extraTables[t][col])); });
+    (p.reports || []).forEach((r) => { if (r.table) { add(r.table, null); (r.columns || []).forEach((c) => add(r.table, c.field, /^(number|integer|money)$/.test(c.format) ? 'number' : c.format === 'date' ? 'date' : 'text')); } });
     return out;
+  }
+
+  /* Reports: the designs (by name) and the function that draws them */
+  function reportsJs(p) {
+    const defs = {};
+    (p.reports || []).forEach((r) => { if (r && IDENT.test(r.name || '')) defs[r.name] = r; });
+    return 'window.WB_REPORTS = ' + JSON.stringify(defs) + ';\nwindow.WBReportHtml = ' + WBReportHtml.toString() + ';\n';
   }
 
   /* ---------- common.css ---------- */
@@ -130,11 +145,101 @@ textarea.wb-txt{resize:none}
 .wb-fill .wb-form{width:auto!important;min-height:100vh;border:0;box-shadow:none;display:flex;flex-direction:column}
 .wb-fill .wb-titlebar i{display:none}
 .wb-fill .wb-client{flex:1;height:auto!important}
+/* Validation */
+.wb-invalid{border-color:#c42b1c!important;box-shadow:0 0 0 1px #c42b1c!important}
+.wb-chk.wb-invalid,.wb-rtb.wb-invalid{box-shadow:none!important}.wb-chk.wb-invalid span{color:#c42b1c}
+.wb-err{position:absolute;color:#c42b1c;font-size:8pt;line-height:1.25;white-space:nowrap;pointer-events:none;z-index:40}
+/* Grid buttons: Print, CSV, Excel */
+.wb-grid-bar{position:sticky;top:0;left:0;z-index:3;display:flex;justify-content:flex-end;gap:4px;padding:3px 4px;background:#f5f5f5;border-bottom:1px solid #d0d0d0}
+.wb-grid-bar button{height:22px;padding:0 10px;border:1px solid #adadad;background:#e1e1e1;font:inherit;color:inherit;cursor:pointer}
+.wb-grid-bar button:hover{background:#e5f1fb;border-color:#0078d7}
+.wb-grid.has-bar th{top:29px}
+/* Report preview window */
+.wb-report-win{background:#fff;width:min(960px,96vw);height:min(90vh,1100px);display:flex;flex-direction:column;box-shadow:0 12px 32px rgba(0,0,0,.3);font:9pt "Segoe UI",Tahoma,Arial,sans-serif;color:#000}
+.wb-report-bar{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid #dcdcdc}
+.wb-report-bar b{flex:1}.wb-report-bar .wb-btn{height:28px;padding:0 12px}
+.wb-report-win iframe{flex:1;border:0;width:100%;background:#e9e9e9}
+/* Printing a form */
+@media print{
+  .wb-page,.wb-fill{background:#fff!important;padding:0!important}
+  .wb-form{box-shadow:none!important;border:0!important}
+  .wb-titlebar i,.wb-btn,.wb-grid-bar,.wb-menu,.wb-err,.wb-mb-back{display:none!important}
+  .wb-grid{overflow:visible!important}
+}
+/* ===== Theme: Windows 11 ===== */
+.wb-theme-win11.wb-page,.wb-theme-win11 .wb-page{background:#e8eef4}
+.wb-theme-win11 .wb-form{background:#f3f3f3;border:1px solid #c8c8c8;border-radius:8px;box-shadow:0 12px 32px rgba(0,0,0,.14);font-family:"Segoe UI Variable","Segoe UI",system-ui,sans-serif;--wb-bg:#f3f3f3}
+.wb-theme-win11 .wb-titlebar{background:#f3f3f3;border-bottom:0;border-radius:8px 8px 0 0;height:32px}
+.wb-theme-win11 .wb-client{border-radius:0 0 8px 8px}
+.wb-theme-win11 .wb-btn{background:#fbfbfb;border:1px solid #d1d1d1;border-bottom-color:#b8b8b8;border-radius:4px}
+.wb-theme-win11 .wb-btn:hover{background:#f6f6f6;border-color:#c8c8c8}
+.wb-theme-win11 .wb-btn:active{background:#f0f0f0;color:#5d5d5d}
+.wb-theme-win11 .wb-txt,.wb-theme-win11 .wb-cbo,.wb-theme-win11 .wb-lst,.wb-theme-win11 .wb-date,.wb-theme-win11 .wb-num,.wb-theme-win11 .wb-rtb{background:#fff;border:1px solid #e0e0e0;border-bottom:1px solid #8a8a8a;border-radius:4px}
+.wb-theme-win11 .wb-txt:focus,.wb-theme-win11 .wb-cbo:focus,.wb-theme-win11 .wb-date:focus,.wb-theme-win11 .wb-num:focus{border-bottom:2px solid #005fb8;box-shadow:none}
+.wb-theme-win11 .wb-chk input,.wb-theme-win11 .wb-rdo input{accent-color:#005fb8;width:16px;height:16px}
+.wb-theme-win11 .wb-grid{border:1px solid #e0e0e0;border-radius:6px}
+.wb-theme-win11 .wb-grid th{background:#fafafa;border:0;border-bottom:1px solid #e0e0e0;font-weight:600}
+.wb-theme-win11 .wb-grid td{border:0;border-bottom:1px solid #f0f0f0}
+.wb-theme-win11 .wb-grid tr.wb-sel td{background:#e0eefa}
+.wb-theme-win11 .wb-grp::before{border-color:#e0e0e0;border-radius:6px}
+.wb-theme-win11 .wb-pnl{box-shadow:inset 0 0 0 1px #e0e0e0;border-radius:6px}
+.wb-theme-win11 .wb-tabhead button{border:0;background:transparent;border-radius:4px 4px 0 0}
+.wb-theme-win11 .wb-tabhead button[aria-selected="true"]{background:#fff;box-shadow:inset 0 -2px 0 #005fb8}
+.wb-theme-win11 .wb-tabpage{box-shadow:inset 0 0 0 1px #e0e0e0;background:#fff;border-radius:0 6px 6px 6px}
+.wb-theme-win11 .wb-menu{background:#f3f3f3;border-bottom:0}
+.wb-theme-win11 .wb-menu-top{border-radius:4px;margin:2px 0}
+.wb-theme-win11 .wb-menu-drop{border-radius:8px;border-color:#e0e0e0;padding:4px}
+.wb-theme-win11 .wb-menu-drop button{border-radius:4px}
+.wb-theme-win11 .wb-status{background:#f3f3f3;border-top:1px solid #e5e5e5}
+.wb-theme-win11 .wb-chart{border-color:#e0e0e0;border-radius:6px}
+.wb-theme-win11 .wb-prog{accent-color:#005fb8}
+.wb-theme-win11 .wb-mb{border-radius:8px;border-color:#c8c8c8;overflow:hidden}
+.wb-theme-win11 .wb-grid-bar{background:#fafafa;border-bottom-color:#e0e0e0}
+.wb-theme-win11 .wb-grid-bar button{background:#fbfbfb;border-color:#d1d1d1;border-radius:4px}
+/* ===== Theme: Dark ===== */
+.wb-theme-dark.wb-page,.wb-theme-dark .wb-page,.wb-theme-dark.wb-fill{background:#181818}
+.wb-theme-dark .wb-form{background:#202020;color:#f0f0f0;border-color:#3c3c3c;box-shadow:0 12px 32px rgba(0,0,0,.5);--wb-bg:#202020}
+.wb-theme-dark .wb-titlebar{background:#2b2b2b;border-bottom-color:#3c3c3c}
+.wb-theme-dark .wb-btn{background:#373737;border-color:#4d4d4d;color:#f0f0f0}
+.wb-theme-dark .wb-btn:hover{background:#3d4a57;border-color:#4ca0e0}
+.wb-theme-dark .wb-btn:active{background:#2a3b4c}
+.wb-theme-dark .wb-txt,.wb-theme-dark .wb-cbo,.wb-theme-dark .wb-lst,.wb-theme-dark .wb-date,.wb-theme-dark .wb-num,.wb-theme-dark .wb-rtb{background:#2b2b2b;border-color:#5a5a5a;color:#f0f0f0;color-scheme:dark}
+.wb-theme-dark .wb-rtb-bar{background:#333;border-bottom-color:#444}.wb-theme-dark .wb-rtb-bar button{color:#f0f0f0}
+.wb-theme-dark .wb-chk input,.wb-theme-dark .wb-rdo input{accent-color:#4ca0e0;color-scheme:dark}
+.wb-theme-dark .wb-link{color:#6cb8ff}
+.wb-theme-dark .wb-grid{background:#252525;border-color:#4d4d4d}
+.wb-theme-dark .wb-grid th{background:#2f2f2f;border-color:#444}
+.wb-theme-dark .wb-grid td{border-color:#383838}
+.wb-theme-dark .wb-grid tbody tr:hover td{background:#2f3a44}
+.wb-theme-dark .wb-grid tr.wb-sel td{background:#264f78}
+.wb-theme-dark .wb-grid-bar{background:#2f2f2f;border-bottom-color:#444}
+.wb-theme-dark .wb-grid-bar button{background:#373737;border-color:#4d4d4d;color:#f0f0f0}
+.wb-theme-dark .wb-grp::before{border-color:#4d4d4d}
+.wb-theme-dark .wb-pnl{box-shadow:inset 0 0 0 1px #4d4d4d}
+.wb-theme-dark .wb-tabhead button{background:#2b2b2b;border-color:#4d4d4d}
+.wb-theme-dark .wb-tabpage{box-shadow:inset 0 0 0 1px #4d4d4d}
+.wb-theme-dark .wb-menu{background:#2b2b2b;border-bottom-color:#3c3c3c}
+.wb-theme-dark .wb-menu-top:hover,.wb-theme-dark .wb-menu-top[aria-expanded="true"]{background:#3d4a57}
+.wb-theme-dark .wb-menu-drop{background:#2b2b2b;border-color:#4d4d4d}
+.wb-theme-dark .wb-menu-drop button{color:#f0f0f0}
+.wb-theme-dark .wb-menu-drop button:hover,.wb-theme-dark .wb-menu-drop button:focus{background:#3d4a57}
+.wb-theme-dark .wb-menu-drop hr{border-top-color:#444}
+.wb-theme-dark .wb-status{background:#2b2b2b;border-top-color:#3c3c3c}
+.wb-theme-dark .wb-status span{border-right-color:#444}
+.wb-theme-dark .wb-pic-empty{background:#252525;border-color:#555;color:#999}
+.wb-theme-dark .wb-mb{background:#2b2b2b;color:#f0f0f0;border-color:#4d4d4d}
+.wb-theme-dark .wb-mb-title{border-bottom-color:#3c3c3c}.wb-theme-dark .wb-mb-buttons{background:#202020}
+.wb-theme-dark .wb-msg{background:#1e3a1e;border-color:#2f6b2f;color:#b8f0b8}
+.wb-theme-dark .wb-invalid{border-color:#ff99a4!important;box-shadow:0 0 0 1px #ff99a4!important}
+.wb-theme-dark .wb-err,.wb-theme-dark .wb-chk.wb-invalid span{color:#ff99a4}
+.wb-theme-dark .wb-chart{border-color:#4d4d4d}
 @media (max-width:600px){
   .wb-page{padding:0;display:block;background:#f0f0f0}
   .wb-form{width:auto!important;border:0;box-shadow:none;font-size:16px}
   .wb-titlebar i{display:none}
   .wb-client{display:flex;flex-direction:column;gap:10px;padding:16px;height:auto!important;overflow:visible}
+  .wb-client .wb-err,.wb-client>.wb-err{position:static!important;min-height:0!important;height:auto!important;margin-top:-8px;white-space:normal}
+  .wb-grid.has-bar th{top:31px}
   .wb-client>*,.wb-grp>[id],.wb-pnl>[id],.wb-tabpage>[id]{position:static!important;width:100%!important;height:auto!important;min-height:44px}
   .wb-lbl{min-height:0!important;white-space:normal;margin-bottom:-6px;font-weight:600}
   .wb-grp,.wb-pnl,.wb-tabs,.wb-tabpage{display:flex;flex-direction:column;gap:10px;min-height:0!important;box-shadow:none}
@@ -221,6 +326,7 @@ textarea.wb-txt{resize:none}
       lines.push(sel + ' #' + c.name + '{' + s.join(';') + '}');
     }));
     lines.push('', '/* Phone: controls stack top to bottom, left to right */', '@media (max-width:600px){');
+    if (f.fillWindow) lines.push('  ' + sel + '{min-width:0}', '  ' + sel + ' .wb-client{min-height:0}');
     Object.keys(groups).forEach((k) => phoneOrder(groups[k]).forEach((c, i) => lines.push('  ' + sel + ' #' + c.name + '{order:' + (i + 1) + '}')));
     lines.push('}', '', '/* ===== YOUR CSS: kept exactly as you write it ===== */', f.customCss || '');
     return lines.join('\n') + '\n';
@@ -265,7 +371,7 @@ ${cdn}<script src="${r}config/config.js"></script>
 <script src="${r}common.js" defer></script>
 <script src="${esc(f.name)}.js" defer></script>
 </head>
-<body class="${bodyClass(f)}">
+<body class="${bodyClass(f, p)}">
 <!-- ===== YOUR HTML (top): kept exactly as you write it ===== -->
 ${f.customHtml || ''}
 <!-- ===== GENERATED: rewritten by WebBasic on every save ===== -->
@@ -293,17 +399,19 @@ ${bodyControls(f, p, { images: imageMap(p, r) })}
         wiring.push('  WB.wire(' + c.name + ', \'' + ev + '\', typeof ' + h + ' === \'function\' ? ' + h + ' : null, \'' + (C.DOM_EVENT[ev] || ev.toLowerCase()) + '\');');
       });
     });
-    const loads = vis.filter((c) => (c.type === 'DataGridView' || c.type === 'Chart') && c.props.autoLoad && c.props.dataField && IDENT.test(c.props.dataField.split('.')[0]))
+    const lists = vis.some((c) => /^\w+\.\w+$/.test(String(c.props.listSource || '').trim()));
+    const loads = vis.filter((c) => (c.type === 'DataGridView' || c.type === 'Chart') && c.props.autoLoad && c.props.dataField && IDENT.test(c.props.dataField.split('.')[0]) && !(c.type === 'DataGridView' && c.props.masterControl))
       .map((c) => '    ' + c.name + '.dataSource = await data.list(\'' + c.props.dataField.split('.')[0] + '\');');
     const loadH = (f.events && f.events.Load && IDENT.test(f.events.Load)) ? f.events.Load : null;
     const ready = [];
-    if (loads.length || loadH || f.requireSignIn) {
+    if (loads.length || loadH || f.requireSignIn || lists) {
       ready.push('  WB.ready(async function () {');
       if (f.requireSignIn) {
         const roles = String(f.roles || '').split(',').map((r) => r.trim()).filter((r) => /^[\w-]+$/.test(r));
         ready.push('    if (!(await auth.require(' + JSON.stringify(roles) + '))) return;');
         ready.push('    Form.el.classList.remove(\'wb-locked\');');
       }
+      if (lists) ready.push('    await Form.loadLists();');
       loads.forEach((l) => ready.push(l));
       if (loadH) ready.push('    if (typeof ' + loadH + ' === \'function\') await ' + loadH + '(Form, {});');
       ready.push('  });');
@@ -410,7 +518,7 @@ ${ready.join('\n')}
 <script src="${r}common.js" defer></script>
 <script src="${esc(f.name)}.js" defer></script>
 </head>
-<body class="${bodyClass(f)}">
+<body class="${bodyClass(f, p)}">
 <!-- ===== YOUR HTML (top) ===== -->
 ${f.customHtml || ''}
 <form id="${esc(f.name)}" class="${formClass(f)}" method="post" action="">
@@ -439,6 +547,7 @@ ${bodyControls(f, p, { images: imageMap(p, r), ctlOpts: { native: true }, gridPh
     cfg.ext = nativeMode(p) ? '.php' : '.html';
     cfg.loginForm = auth(p).loginForm;
     cfg.allowSignUp = !!auth(p).allowSignUp;
+    if (p.currency) cfg.currency = p.currency;
     const note = d.provider === 'supabase'
       ? '/* Safe in the browser: the publishable (anon) key only works with Row Level Security turned on.\n   NEVER put the service_role key here. */\n'
       : d.provider === 'firebase'
@@ -747,7 +856,7 @@ ${isPhpDb(p) ? 'PHP files need a PHP server (XAMPP or a PHP host). GitHub Pages 
     const native = nativeMode(p);
     add('index.html', projectIndex(p));
     add('common.css', baseCss() + (p.commonCss ? '\n/* ===== YOUR SHARED CSS ===== */\n' + p.commonCss + '\n' : ''));
-    add('common.js', '/* common.js - made by WebBasic. The WebBasic runtime: controls, MessageBox, data, sign-in. */\nwindow.WBChartSvg = ' + C.chartSvg.toString() + ';\n(' + WBRuntime.toString() + ')();\n' + (p.commonJs ? '\n/* ===== YOUR SHARED JS ===== */\n' + p.commonJs + '\n' : ''));
+    add('common.js', '/* common.js - made by WebBasic. The WebBasic runtime: controls, MessageBox, data, sign-in, reports. */\nwindow.WBChartSvg = ' + C.chartSvg.toString() + ';\n' + reportsJs(p) + '(' + WBRuntime.toString() + ')();\n' + (p.commonJs ? '\n/* ===== YOUR SHARED JS ===== */\n' + p.commonJs + '\n' : ''));
     add('config/config.js', configJs(p));
     p.forms.forEach((f) => {
       if (native) add(fdir + f.name + '.php', formPhp(f, p));
@@ -786,6 +895,7 @@ ${isPhpDb(p) ? 'PHP files need a PHP server (XAMPP or a PHP host). GitHub Pages 
     delete c.updatedAt;
     delete c.repo;
     delete c.xamppUrl;
+    delete c.phoneUrl;
     return c;
   }
 
@@ -794,7 +904,7 @@ ${isPhpDb(p) ? 'PHP files need a PHP server (XAMPP or a PHP host). GitHub Pages 
     opts = opts || {};
     const prov = p.db && p.db.provider;
     const live = opts.live && (prov === 'supabase' || prov === 'firebase');
-    const extra = { ext: '.html', loginForm: auth(p).loginForm, allowSignUp: true };
+    const extra = { ext: '.html', loginForm: auth(p).loginForm, allowSignUp: true, currency: p.currency || '' };
     const cfg = (live ? configJs(p) : 'window.WB_CONFIG = { provider: "local" };') +
       '\nwindow.WB_CONFIG = Object.assign(window.WB_CONFIG || {}, ' + JSON.stringify(extra) + ');' +
       '\nwindow.WB_PREVIEW = true; window.WB_PREVIEW_USER = ' + JSON.stringify(opts.user || null) + '; window.WB_ARGS = ' + JSON.stringify(opts.args || null) + ';';
@@ -803,8 +913,8 @@ ${isPhpDb(p) ? 'PHP files need a PHP server (XAMPP or a PHP host). GitHub Pages 
     return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(f.title || f.name)}</title>
 <style>${baseCss()}\n${p.commonCss || ''}\n${formCss(f)}</style>
 ${cdn}<script>${cfg}<\/script>
-<script>window.WBChartSvg = ${C.chartSvg.toString()};\n${'(' + WBRuntime.toString() + ')();'}\n${(p.commonJs || '').replace(/<\/script/gi, '<\\/script')}<\/script>
-</head><body class="${bodyClass(f)}">
+<script>window.WBChartSvg = ${C.chartSvg.toString()};\n${reportsJs(p).replace(/<\/script/gi, '<\\/script')}${'(' + WBRuntime.toString() + ')();'}\n${(p.commonJs || '').replace(/<\/script/gi, '<\\/script')}<\/script>
+</head><body class="${bodyClass(f, p)}">
 ${f.customHtml || ''}
 <div id="${esc(f.name)}" class="${formClass(f)}">
 ${titleBar(f)}  <div class="wb-client">
@@ -815,5 +925,5 @@ ${bodyControls(f, p, { images: imageMap(p, null) })}
 </body></html>`;
   }
 
-  window.WBGen = { authOn, auth, authPhp, formRadiusCss, ctlStyle: fontCss, baseCss, formCss, formHtml, formJs, formPhp, configJs, envFile, dbPhp, crudPhp, schemaMysql, schemaSupabase, firestoreRules, files, previewDoc, tables, folder, nativeMode, isPhpDb, projectFile };
+  window.WBGen = { themeClass, reportsJs, authOn, auth, authPhp, formRadiusCss, ctlStyle: fontCss, baseCss, formCss, formHtml, formJs, formPhp, configJs, envFile, dbPhp, crudPhp, schemaMysql, schemaSupabase, firestoreRules, files, previewDoc, tables, folder, nativeMode, isPhpDb, projectFile };
 })();
