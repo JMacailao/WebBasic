@@ -35,6 +35,8 @@
   function toolsPanel(body) {
     const groups = {};
     Object.keys(C.TYPES).forEach((t) => { (groups[C.TYPES[t].group] = groups[C.TYPES[t].group] || []).push(t); });
+    /* div: also in Common, so the plain box is easy to find */
+    if (groups.Common && C.TYPES.Tag_div && groups.Common.indexOf('Tag_div') < 0) groups.Common.push('Tag_div');
     const shut = U.pref.get('toolsClosed', ['HTML page', 'HTML layout', 'HTML text', 'HTML lists and tables', 'HTML forms', 'HTML media']);
     const toolBtn = (t) => {
       const d = C.TYPES[t];
