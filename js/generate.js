@@ -508,6 +508,8 @@ html.wb-in-pagepop .wb-site-head,html.wb-in-pagepop .wb-site-foot{display:none!i
 html.wb-in-pagepop .wb-site-main{padding:0!important;min-height:0!important;max-width:none!important}
 html.wb-in-pagepop .wb-form{margin:0 auto!important;zoom:1!important;box-shadow:none!important}
 html.wb-in-pagein,html.wb-in-pagein body{overflow:hidden!important}
+html.wb-in-pagepop,html.wb-in-pagepop body,html.wb-in-pagepop .wb-page,html.wb-in-pagepop .wb-site-main{background:transparent!important}
+html.wb-in-pagepop .wb-form,html.wb-in-pagepop .wb-client{border-radius:0!important}
 /* Show a page inside a panel or div: it is shrunk or grown to fit the box */
 .wb-pagein{position:absolute;top:0;left:0;border:0;transform-origin:0 0;z-index:5;visibility:hidden;background:transparent}
 .wb-has-page{overflow:hidden}

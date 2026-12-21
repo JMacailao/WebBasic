@@ -1255,7 +1255,19 @@ function WBRuntime() {
   }
   function pageSaved(m, name) {
     if (m.msg) toast(m.msg);
-    document.dispatchEvent(new CustomEvent('wb-pagepop-saved', { detail: { table: m.table || '', page: name } }));
+    var detail = { table: m.table || '', page: name };
+    document.dispatchEvent(new CustomEvent('wb-pagepop-saved', { detail: detail }));
+    /* pages shown inside panels or divs refresh their lists too */
+    Array.prototype.forEach.call(document.querySelectorAll('iframe.wb-pagein'), function (fr) {
+      try { fr.contentWindow.postMessage({ wb: 'popsaved', detail: detail }, '*'); } catch (e) { /* ignore */ }
+    });
+  }
+  if (IN_POP && typeof window !== 'undefined') {
+    window.addEventListener('message', function (e) {
+      var d = e.data;
+      if (e.source !== window.parent || !d || d.wb !== 'popsaved') return;
+      pageSaved({ table: d.detail && d.detail.table }, d.detail && d.detail.page);
+    });
   }
   var pagePops = [];
   function pagePop(name, args) {
