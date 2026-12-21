@@ -343,6 +343,8 @@ dialog.wb-tag::backdrop{background:rgba(0,0,0,.35)}
 .wb-site-start{padding-top:24px}
 /* No scrolling unless Settings > Let pages scroll is on. Phones still scroll: their controls stack top to bottom. */
 @media (min-width:601px){.wb-noscroll{height:100vh;overflow:hidden}}
+/* Zoomed in (or a small window) and the page no longer fits: it may scroll, so nothing is cut off */
+.wb-noscroll.wb-overflow{overflow:auto}
 .wb-site-hero{max-width:1248px;width:100%;box-sizing:border-box;margin:0 auto;padding:72px 24px 40px}
 .wb-site-hero-title{font-weight:700;margin:0 0 12px;font-size:clamp(32px,5vw,52px);line-height:1.1;letter-spacing:-.02em}
 .wb-site-hero-text{margin:0 0 28px;font-size:19px;color:var(--s-mute);max-width:620px}
@@ -945,7 +947,8 @@ ${first ? '  <a class="wb-site-cta" href="' + esc(folder(p) + first.name + ext) 
 <div class="wb-site-cards">
 ${cards}
 </div>
-${siteFoot(p)}${sw}</body>
+${siteFoot(p)}<script>(function(){function fit(){var b=document.body;if(!b||!b.classList.contains('wb-noscroll'))return;b.classList.remove('wb-overflow');if(b.scrollHeight>b.clientHeight+1||b.scrollWidth>b.clientWidth+1)b.classList.add('wb-overflow');}addEventListener('resize',fit);addEventListener('load',fit);if(document.readyState!=='loading')fit();else document.addEventListener('DOMContentLoaded',fit);})();</script>
+${sw}</body>
 </html>
 `;
     }
