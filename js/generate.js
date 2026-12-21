@@ -453,6 +453,14 @@ dialog.wb-tag::backdrop{background:rgba(0,0,0,.35)}
   }
 
   /* ---------- website look: a header with a menu of every page, and a footer ---------- */
+  /* Website colors from Settings (empty = the theme's own) */
+  const HEX = /^#[0-9a-fA-F]{6}$/;
+  function siteColorsCss(p) {
+    const v = [];
+    if (HEX.test(p.siteBg || '')) v.push('--s-bg:' + p.siteBg);
+    if (HEX.test(p.siteFg || '')) v.push('--s-fg:' + p.siteFg);
+    return v.length ? '\n/* Website colors (Settings) */\nbody.wb-page.wb-site{' + v.join(';') + '}\n' : '';
+  }
   /* The page index.html opens, when one is chosen in Settings (kept by id, so renaming the page keeps it) */
   function startForm(p) { return (p.startPage && p.forms.find((f) => f.id === p.startPage)) || null; }
   function menuForms(p) { const login = auth(p).loginForm; return p.forms.filter((f) => f.name !== login); }
@@ -1026,7 +1034,7 @@ ${isPhpDb(p) ? 'PHP files need a PHP server (XAMPP or a PHP host). GitHub Pages 
     const fdir = folder(p);
     const native = nativeMode(p);
     add('index.html', projectIndex(p));
-    add('common.css', baseCss() + (p.commonCss ? '\n/* ===== YOUR SHARED CSS ===== */\n' + p.commonCss + '\n' : ''));
+    add('common.css', baseCss() + siteColorsCss(p) + (p.commonCss ? '\n/* ===== YOUR SHARED CSS ===== */\n' + p.commonCss + '\n' : ''));
     add('common.js', '/* common.js - made by WebBasic. The WebBasic runtime: controls, MessageBox, data, sign-in, reports. */\nwindow.WBChartSvg = ' + C.chartSvg.toString() + ';\n' + reportsJs(p) + '(' + WBRuntime.toString() + ')();\n' + (p.commonJs ? '\n/* ===== YOUR SHARED JS ===== */\n' + p.commonJs + '\n' : ''));
     add('config/config.js', configJs(p));
     p.forms.forEach((f) => {
@@ -1083,7 +1091,7 @@ ${isPhpDb(p) ? 'PHP files need a PHP server (XAMPP or a PHP host). GitHub Pages 
     const cdn = live ? cdnFor(p, prov) : '';
     const js = formJs(f).replace(/<\/script/gi, '<\\/script');
     return `<!DOCTYPE html><html lang="${langOf(f)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(f.title || f.name)}</title>${headExtras(f)}${headScripts(f)}
-<style>${baseCss()}\n${p.commonCss || ''}\n${formCss(f)}</style>
+<style>${baseCss()}${siteColorsCss(p)}\n${p.commonCss || ''}\n${formCss(f)}</style>
 ${cdn}<script>${cfg}<\/script>
 <script>window.WBChartSvg = ${C.chartSvg.toString()};\n${reportsJs(p).replace(/<\/script/gi, '<\\/script')}${'(' + WBRuntime.toString() + ')();'}\n${(p.commonJs || '').replace(/<\/script/gi, '<\\/script')}<\/script>
 </head><body class="${bodyClass(f, p)}">
