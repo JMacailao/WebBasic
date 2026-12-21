@@ -87,7 +87,12 @@
 
   function ensureBaseStyle() {
     if ($('#wb-base-style')) return;
-    const css = WBGen.baseCss().split('@media (max-width:600px)')[0];
+    const base = WBGen.baseCss();
+    const at = base.indexOf('/* ===== Website look');
+    /* the designer part, plus the website look (menu bar, title, colors) so the design area looks like the website;
+       the phone and no-scroll rules stay out of the editor */
+    const site = at >= 0 ? base.slice(at).split('\n').filter((l) => l.indexOf('@media (max-width:600px)') !== 0 && l.indexOf('@media (min-width:601px)') !== 0).join('\n') : '';
+    const css = base.split('@media (max-width:600px)')[0] + '\n' + site;
     const st = document.createElement('style');
     st.id = 'wb-base-style';
     st.textContent = css;
@@ -276,6 +281,23 @@
     return '<div class="ed-guides" aria-hidden="true">' + v + h + '</div>';
   }
 
+  /* ----- website look in the design area: what you place is what the website shows ----- */
+  function siteLook() { return Store.project.siteLook !== false; }
+  function isStartPage() { return Store.project.startPage === Ed.form.id; }
+  function colorVal(v) { v = String(v || '').trim(); if (!v || /[;{}<>"\\]/.test(v)) return ''; const st = new Option().style; st.color = v; return st.color ? v : ''; }
+  function siteOpen(f) {
+    const p = Store.project;
+    const bg = colorVal(f.pageBg) || colorVal(p.siteBg), fg = colorVal(f.pageFg) || colorVal(p.siteFg);
+    const vars = (bg ? '--s-bg:' + bg + ';' : '') + (fg ? '--s-fg:' + fg + ';' : '');
+    const login = (p.auth && p.auth.loginForm) || 'LoginForm';
+    const links = p.forms.filter((x) => x.name !== login).map((x) => '<a href="#" data-goto="' + x.id + '"' + (x.id === f.id ? ' aria-current="page"' : '') + ' title="Open ' + U.esc(x.name) + ' in the editor">' + U.esc(x.title || x.name) + '</a>').join('');
+    const head = isStartPage() ? '' : '<div class="wb-site-head" style="position:static"><div class="wb-site-bar" style="max-width:none"><span class="wb-site-brand">' + U.esc(p.name) + '</span><div class="wb-site-nav">' + links + '</div></div></div>';
+    return '<div class="wb-site ed-site ' + WBGen.themeClass(p) + '" style="width:' + (f.width + 48) + 'px;' + vars + '">' + head + '<div class="wb-site-main' + (isStartPage() ? ' wb-site-start' : '') + '" style="max-width:none">';
+  }
+  function siteTitle(f) {
+    return f.showTitleBar === false || isStartPage() ? '' : '<div class="wb-site-title" data-form="1">' + U.esc(f.title || f.name) + '</div>';
+  }
+
   Ed.renderCanvas = function () {
     const f = Ed.form;
     const stage = Ed.el.stage;
@@ -286,11 +308,12 @@
     const ctrls = f.controls.slice().sort((a, b) => (a.z || 0) - (b.z || 0));
     const visual = ctrls.filter((c) => !C.TYPES[c.type].nonVisual);
     const tray = ctrls.filter((c) => C.TYPES[c.type].nonVisual);
-    stage.innerHTML = `
-      <div class="wb-form${f.showTitleBar === false ? ' no-frame' : ''}" style="width:${f.width}px;${f.font && f.font !== 'Segoe UI' ? 'font-family:\'' + U.esc(f.font) + '\',sans-serif;' : ''}${f.fontSize && +f.fontSize !== 9 ? 'font-size:' + f.fontSize + 'pt;' : ''}${f.opacity < 100 ? 'opacity:' + f.opacity / 100 + ';' : ''}${+f.radius > 0 ? 'border-radius:' + Math.round(+f.radius) + 'px;' : ''}">
-        ${f.showTitleBar === false ? '' : '<div class="wb-titlebar" data-form="1"' + (+f.radius > 0 ? ' style="border-radius:' + Math.round(+f.radius) + 'px ' + Math.round(+f.radius) + 'px 0 0"' : '') + '><span>' + U.esc(f.title || f.name) + '</span><i aria-hidden="true">&#8211;</i><i aria-hidden="true">&#9633;</i><i aria-hidden="true">&#10005;</i></div>'}
+    const site = siteLook();
+    stage.innerHTML = (site ? siteOpen(f) : '') + `
+      <div class="wb-form${f.showTitleBar === false || site ? ' no-frame' : ''}" style="width:${f.width}px;${f.font && f.font !== 'Segoe UI' ? 'font-family:\'' + U.esc(f.font) + '\',sans-serif;' : ''}${f.fontSize && +f.fontSize !== 9 ? 'font-size:' + f.fontSize + 'pt;' : ''}${f.opacity < 100 ? 'opacity:' + f.opacity / 100 + ';' : ''}${+f.radius > 0 ? 'border-radius:' + Math.round(+f.radius) + 'px;' : ''}">
+        ${site ? siteTitle(f) : f.showTitleBar === false ? '' : '<div class="wb-titlebar" data-form="1"' + (+f.radius > 0 ? ' style="border-radius:' + Math.round(+f.radius) + 'px ' + Math.round(+f.radius) + 'px 0 0"' : '') + '><span>' + U.esc(f.title || f.name) + '</span><i aria-hidden="true">&#8211;</i><i aria-hidden="true">&#9633;</i><i aria-hidden="true">&#10005;</i></div>'}
         <div class="wb-client${Ed.grid ? ' grid-on' : ''}${Ed.placing ? ' placing' : ''}" style="height:${f.height}px;${f.backColor ? 'background-color:' + U.esc(f.backColor) + ';--wb-bg:' + U.esc(f.backColor) + ';' : ''}${+f.radius > 0 ? 'border-radius:' + (f.showTitleBar === false ? Math.round(+f.radius) + 'px ' + Math.round(+f.radius) + 'px ' : '0 0 ') + Math.round(+f.radius) + 'px ' + Math.round(+f.radius) + 'px;' : ''}"></div>
-      </div>
+      </div>` + (site ? '</div></div>' : '') + `
       <div class="ed-tray"></div>`;
     const client = $('.wb-client', stage);
     visual.forEach((c) => {
@@ -313,6 +336,7 @@
     if (!tray.length) trayEl.remove();
     Ed.renderSelection();
     bindCanvas(client, trayEl);
+    $$('[data-goto]', stage).forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); if (a.dataset.goto !== f.id) Ed.openForm(a.dataset.goto); }));
   };
 
   /* Selection boxes and handles, drawn on top */

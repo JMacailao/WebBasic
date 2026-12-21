@@ -158,6 +158,8 @@ kbd{font-family:var(--mono);font-size:12px;background:var(--bg);border:1px solid
 .ed-stage{padding:32px;display:inline-block;min-width:100%;box-sizing:border-box;transform-origin:0 0}
 .ed-stage .wb-form{margin:0 auto}
 .ed-stage .wb-client{overflow:visible}
+.ed-site{display:flex;flex-direction:column;box-shadow:0 0 0 1px var(--line,#e0e0e0),0 8px 24px rgba(0,0,0,.08);min-height:0}
+.ed-site .wb-site-nav a{cursor:pointer}
 .ed-guides{position:absolute;inset:0;pointer-events:none;z-index:99999}
 .ed-guide{position:absolute;border:0 dashed rgba(196,43,28,.55)}
 .ed-guide-v{top:0;bottom:0;width:0;border-left-width:1px}
