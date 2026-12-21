@@ -408,7 +408,27 @@ dialog.wb-tag::backdrop{background:rgba(0,0,0,.35)}
   }
 
   /* ---------- per-form CSS ---------- */
-  function formCss(f) {
+  /* Icon on a control (Properties > Icon): a picture before, after or on top of the text, or as the background */
+  function iconCss(c, url) {
+    const p = c.props;
+    if (!url) return [];
+    const z = Math.max(8, Math.min(256, Math.round(+p.iconSize || 16)));
+    const out = ['background-image:url("' + String(url).replace(/["\\\n\r]/g, '') + '")', 'background-repeat:no-repeat'];
+    const pos = p.iconPos || 'before';
+    if (pos === 'background') return out.concat(['background-size:cover', 'background-position:center']);
+    out.push('background-size:' + z + 'px ' + z + 'px');
+    if (pos === 'after') return out.concat(['background-position:right 6px center', 'padding-right:' + (z + 12) + 'px']);
+    if (pos === 'top') return out.concat(['background-position:center 4px', 'padding-top:' + (z + 8) + 'px']);
+    return out.concat(['background-position:left 6px center', 'padding-left:' + (z + 12) + 'px']);
+  }
+  /* Where a project image is: prefix null = inside the page (preview), otherwise a path to images/ */
+  function imageUrl(p, name, prefix) {
+    const img = (p && p.images || []).find((i) => i.name === name);
+    if (!img) return '';
+    return prefix == null ? img.dataUrl : prefix + 'images/' + img.name;
+  }
+
+  function formCss(f, p, imgPrefix) {
     const L = window.WBLayout;
     const sel = '#' + f.name;
     const bg = f.backColor || '';
@@ -432,7 +452,7 @@ dialog.wb-tag::backdrop{background:rgba(0,0,0,.35)}
     const groups = {};
     visualControls(f).forEach((c) => { const k = (c.parent || '') + '|' + (c.page == null ? '' : c.page); (groups[k] = groups[k] || []).push(c); });
     Object.keys(groups).forEach((k) => groups[k].forEach((c, i) => {
-      const s = L.rectCss(f, c).concat(['z-index:' + (i + 1)], fontCss(c, f.font));
+      const s = L.rectCss(f, c).concat(['z-index:' + (i + 1)], fontCss(c, f.font), c.props.icon && p ? iconCss(c, imageUrl(p, c.props.icon, imgPrefix)) : []);
       if (L.isContainer(c) && c.props.backColor) s.push('--wb-bg:' + c.props.backColor);
       lines.push(sel + ' #' + c.name + '{' + s.join(';') + '}');
     }));
@@ -1054,7 +1074,7 @@ ${isPhpDb(p) ? 'PHP files need a PHP server (XAMPP or a PHP host). GitHub Pages 
     p.forms.forEach((f) => {
       if (native) add(fdir + f.name + '.php', formPhp(f, p));
       else add(fdir + f.name + '.html', formHtml(f, p));
-      add(fdir + f.name + '.css', formCss(f));
+      add(fdir + f.name + '.css', formCss(f, p, rel(p)));
       add(fdir + f.name + '.js', formJs(f));
     });
     (p.images || []).forEach((img) => add('images/' + img.name, img.dataUrl.split(',')[1], 'base64'));
@@ -1105,7 +1125,7 @@ ${isPhpDb(p) ? 'PHP files need a PHP server (XAMPP or a PHP host). GitHub Pages 
     const cdn = live ? cdnFor(p, prov) : '';
     const js = formJs(f).replace(/<\/script/gi, '<\\/script');
     return `<!DOCTYPE html><html lang="${langOf(f)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(f.title || f.name)}</title>${headExtras(f)}${headScripts(f)}
-<style>${baseCss()}${siteColorsCss(p)}\n${p.commonCss || ''}\n${formCss(f)}</style>
+<style>${baseCss()}${siteColorsCss(p)}\n${p.commonCss || ''}\n${formCss(f, p, null)}</style>
 ${cdn}<script>${cfg}<\/script>
 <script>window.WBChartSvg = ${C.chartSvg.toString()};\n${reportsJs(p).replace(/<\/script/gi, '<\\/script')}${'(' + WBRuntime.toString() + ')();'}\n${(p.commonJs || '').replace(/<\/script/gi, '<\\/script')}<\/script>
 </head><body class="${bodyClass(f, p)}">
@@ -1119,5 +1139,5 @@ ${siteFoot(p)}${siteOn(p) ? '<script>document.addEventListener("click",function(
 </body></html>`;
   }
 
-  window.WBGen = { themeClass, reportsJs, authOn, auth, authPhp, formRadiusCss, ctlStyle: fontCss, baseCss, formCss, formHtml, formJs, formPhp, configJs, envFile, dbPhp, crudPhp, schemaMysql, schemaSupabase, firestoreRules, files, previewDoc, tables, folder, nativeMode, isPhpDb, projectFile };
+  window.WBGen = { iconCss, imageUrl, rel, themeClass, reportsJs, authOn, auth, authPhp, formRadiusCss, ctlStyle: fontCss, baseCss, formCss, formHtml, formJs, formPhp, configJs, envFile, dbPhp, crudPhp, schemaMysql, schemaSupabase, firestoreRules, files, previewDoc, tables, folder, nativeMode, isPhpDb, projectFile };
 })();

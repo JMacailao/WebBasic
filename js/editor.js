@@ -263,7 +263,8 @@
 
   function styleFor(c, f) {
     const s = ['left:' + c.x + 'px', 'top:' + c.y + 'px', 'width:' + c.w + 'px', 'height:' + c.h + 'px', 'z-index:' + (10 + WBLayout.depth(f, c) * 1000 + (c.z || 0) + 500)]
-      .concat(WBGen.ctlStyle(c, f.font).filter((x) => x.indexOf('display:none') < 0));
+      .concat(WBGen.ctlStyle(c, f.font).filter((x) => x.indexOf('display:none') < 0))
+      .concat(c.props.icon ? WBGen.iconCss(c, WBGen.imageUrl(Store.project, c.props.icon, null)) : []);
     if (WBLayout.hiddenByTab(f, c, Ed.activePages)) s.push('display:none');
     if (c.props.visible === false) s.push('outline:1px dotted #999');
     if (c.props.visible === false && !(c.props.opacity < 100)) s.push('opacity:.45');

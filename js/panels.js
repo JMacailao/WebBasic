@@ -571,7 +571,7 @@
       };
       case 'css': return all
         ? { scope: true, edit: { label: 'Shared CSS for every form (common.css)', get: () => p.commonCss, set: (v) => { p.commonCss = v; } }, gen: () => WBGen.baseCss(), where: 'common.css' }
-        : { scope: true, edit: { label: 'Your CSS for this form, kept when you save', get: () => f.customCss, set: (v) => { f.customCss = v; } }, gen: () => WBGen.formCss(f), where: WBGen.folder(p) + f.name + '.css' };
+        : { scope: true, edit: { label: 'Your CSS for this form, kept when you save', get: () => f.customCss, set: (v) => { f.customCss = v; } }, gen: () => WBGen.formCss(f, p, WBGen.rel(p)), where: WBGen.folder(p) + f.name + '.css' };
       case 'php':
         if (native) return { mode: true, edit: { label: 'Your PHP: runs before the page is shown', get: () => f.phpCode, set: (v) => { f.phpCode = v; } }, gen: () => WBGen.formPhp(f, p), where: WBGen.folder(p) + f.name + '.php' };
         if (php) return { mode: true, gen: () => WBGen.crudPhp(p) + '\n' + WBGen.dbPhp(), where: 'api/crud.php + api/db.php', note: 'JS + API mode: your forms call these PHP files. Switch to Native PHP to get one form.php per form.' };
