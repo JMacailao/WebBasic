@@ -384,6 +384,7 @@ function WBRuntime() {
     var was = isShown(el), pop = el.classList.contains('wb-popup');
     var fx = FX[el.getAttribute('data-effect')] || (pop ? FX.zoom : null);
     if (v) {
+      hideOthers(el);
       if (el.__wbAnim) { try { el.__wbAnim.cancel(); } catch (e) { /* ignore */ } el.__wbAnim = null; }
       el.classList.remove('wb-hide');
       el.style.display = '';
@@ -400,6 +401,14 @@ function WBRuntime() {
       el.style.display = '';
       if (pop) popClosed(el);
       el.dispatchEvent(new CustomEvent('hidden'));
+    });
+  }
+  /* "Hide when another one opens": showing one of these boxes hides the others (not the ones it sits in or holds) */
+  function hideOthers(el) {
+    if (!el || !el.hasAttribute || !el.hasAttribute('data-auto-hide')) return;
+    Array.prototype.forEach.call(document.querySelectorAll('[data-auto-hide]'), function (x) {
+      if (x === el || x.contains(el) || el.contains(x) || !isShown(x)) return;
+      setVisible(x, false);
     });
   }
   function popOpened(el) {
@@ -1593,7 +1602,7 @@ function WBRuntime() {
     /* Opened by "Open a page inside a div on another page": show that page in that box */
     if (f.args && f.args.showIn && f.args.showPage && /^[A-Za-z_]\w*$/.test(f.args.showPage)) {
       var inBox = document.getElementById(f.args.showIn);
-      if (inBox) { if (!isShown(inBox)) setVisible(inBox, true); try { pageIn(inBox, f.args.showPage); } catch (e) { report(e); } }
+      if (inBox) { if (!isShown(inBox)) setVisible(inBox, true); else hideOthers(inBox); try { pageIn(inBox, f.args.showPage); } catch (e) { report(e); } }
     }
     document.addEventListener('wb-pagepop-saved', function (e) {
       var t = e.detail && e.detail.table;
@@ -1671,7 +1680,7 @@ function WBRuntime() {
         var host = document.getElementById(b.getAttribute('data-inside') || '');
         if (!target) return Promise.reject(new Error('When clicked: pick the page to show (Properties > Which one).'));
         if (!host) return Promise.reject(new Error('When clicked: pick the panel or div to show the page in (Properties > Inside which panel or div).'));
-        if (!isShown(host)) setVisible(host, true);
+        if (!isShown(host)) setVisible(host, true); else hideOthers(host);
         return pageIn(host, target);
       }
       if (a === 'gotoin') {

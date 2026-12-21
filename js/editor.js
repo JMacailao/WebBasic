@@ -396,6 +396,7 @@
       if (c.type === 'Panel' && c.props.popup) marks.push('Pop-up');
       if (c.type === 'Panel' && String(c.props.sharedPart || '').trim()) marks.push('Shared: ' + String(c.props.sharedPart).trim());
       if (c.props.visible === false && !(c.type === 'Panel' && c.props.popup)) marks.push('Hidden at start');
+      if (c.props.autoHide && C.TYPES[c.type].container) marks.push('One at a time');
       if (marks.length && !/^(INPUT|IMG|SELECT|TEXTAREA|PROGRESS|BUTTON)$/.test(el.tagName)) el.dataset.mark = marks.join(' · ');
       else if (marks.length) el.title = marks.join(' · ');
       client.appendChild(el);
