@@ -455,6 +455,12 @@ dialog.wb-tag::backdrop{background:rgba(0,0,0,.35)}
       const s = L.rectCss(f, c).concat(['z-index:' + (i + 1)], fontCss(c, f.font), c.props.icon && p ? iconCss(c, imageUrl(p, c.props.icon, imgPrefix)) : []);
       if (L.isContainer(c) && c.props.backColor) s.push('--wb-bg:' + c.props.backColor);
       lines.push(sel + ' #' + c.name + '{' + s.join(';') + '}');
+      /* Button hover colors (Properties > Hover BackColor / Hover ForeColor) */
+      const hb = cssColor(c.props.hoverBackColor), hf = cssColor(c.props.hoverForeColor);
+      if (hb || hf) {
+        lines[lines.length - 1] = lines[lines.length - 1].replace(/}$/, ';transition:background-color .15s,color .15s,border-color .15s}');
+        lines.push(sel + ' #' + c.name + ':hover:not([disabled]){' + (hb ? 'background-color:' + hb + ';border-color:' + hb + ';' : '') + (hf ? 'color:' + hf + ';' : '') + '}');
+      }
     }));
     lines.push('', '/* Phone: controls stack top to bottom, left to right */', '@media (max-width:600px){');
     if (f.fillWindow) lines.push('  ' + sel + '{min-width:0}', '  ' + sel + ' .wb-client{min-height:0}');

@@ -72,7 +72,7 @@
   });
 
   /* form parts */
-  tag('button', { group: 'HTML forms', tip: 'A plain <button>', size: box(90, 28), props: { content: 'Button', buttonType: 'button' }, own: [TEXT, P('buttonType', 'Type', 'Behavior', 'select', { options: ['button', 'submit', 'reset'] })] });
+  tag('button', { group: 'HTML forms', tip: 'A plain <button>', size: box(90, 28), props: { content: 'Button', buttonType: 'button' }, own: [TEXT, P('hoverBackColor', 'Hover BackColor', 'Appearance', 'color', { hint: 'Color when the mouse is over it' }), P('hoverForeColor', 'Hover ForeColor (text)', 'Appearance', 'color'), P('buttonType', 'Type', 'Behavior', 'select', { options: ['button', 'submit', 'reset'] })] });
   tag('input', { group: 'HTML forms', tip: 'Any kind of <input>', size: box(160, 26), props: { inputType: 'text', value: '', placeholder: '', min: '', max: '', step: '', checked: false, required: false, errorText: '' }, keepData: true,
     own: [P('inputType', 'Type', 'Behavior', 'select', { options: ['text', 'email', 'password', 'number', 'tel', 'url', 'search', 'date', 'time', 'datetime-local', 'month', 'week', 'color', 'range', 'checkbox', 'radio', 'file', 'hidden'] }),
       P('value', 'Value', 'Data', 'text'), P('placeholder', 'Placeholder', 'Appearance', 'text'), P('min', 'Min', 'Behavior', 'text'), P('max', 'Max', 'Behavior', 'text'), P('step', 'Step', 'Behavior', 'text'), P('checked', 'Checked (checkbox, radio)', 'Behavior', 'bool'),
