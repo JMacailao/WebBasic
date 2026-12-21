@@ -340,7 +340,6 @@ dialog.wb-tag::backdrop{background:rgba(0,0,0,.35)}
 .wb-site-start{padding-top:24px}
 /* No scrolling unless Settings > Let pages scroll is on. Phones still scroll: their controls stack top to bottom. */
 @media (min-width:601px){.wb-noscroll{height:100vh;overflow:hidden}}
-.wb-site-foot{border-top:1px solid var(--s-line);padding:20px 24px;text-align:center;color:var(--s-mute);font-size:14px}
 .wb-site-hero{max-width:1248px;width:100%;box-sizing:border-box;margin:0 auto;padding:72px 24px 40px}
 .wb-site-hero-title{font-weight:700;margin:0 0 12px;font-size:clamp(32px,5vw,52px);line-height:1.1;letter-spacing:-.02em}
 .wb-site-hero-text{margin:0 0 28px;font-size:19px;color:var(--s-mute);max-width:620px}
@@ -354,7 +353,7 @@ dialog.wb-tag::backdrop{background:rgba(0,0,0,.35)}
 .wb-theme-dark.wb-site{--s-bg:#181818;--s-soft:#262626;--s-fg:#f0f0f0;--s-mute:#a8a8a8;--s-line:#333;--s-acc:#4ca0e0}
 .wb-theme-win11.wb-site{--s-soft:#f3f6f9;--s-acc:#005fb8}
 @media (max-width:600px){.wb-site-bar{padding:0 16px;gap:12px}.wb-site-main,.wb-site.wb-fill .wb-site-main{padding:20px 16px 32px}.wb-site-hero{padding:40px 16px 28px}.wb-site-cards{padding:0 16px 40px}}
-@media print{.wb-site-head,.wb-site-foot{display:none!important}}
+@media print{.wb-site-head{display:none!important}}
 `;
   }
 
@@ -468,10 +467,9 @@ dialog.wb-tag::backdrop{background:rgba(0,0,0,.35)}
     const signIn = authOn(p) && p.forms.some((x) => x.name === login) ? '<a class="wb-site-signin" href="' + esc(fdir + login + ext) + '"' + (f && f.name === login ? ' aria-current="page"' : '') + '>Sign in</a>' : '';
     return '<div class="wb-site-head"><div class="wb-site-bar"><a class="wb-site-brand" href="' + r + 'index.html">' + esc(p.name) + '</a><div class="wb-site-nav" role="navigation" aria-label="Pages">' + links + signIn + '</div></div></div>\n<div class="wb-site-main">\n';
   }
-  function siteFoot(p, f) {
-    if (!siteOn(p)) return '';
-    if (isStart(p, f) || p.siteMenu === false) return '</div>\n';
-    return '</div>\n<div class="wb-site-foot">&copy; ' + new Date().getFullYear() + ' ' + esc(p.name) + '</div>\n';
+  /* Closes the page area. No footer: the website pages end with your own content. */
+  function siteFoot(p) {
+    return siteOn(p) ? '</div>\n' : '';
   }
 
   /* ---------- per-form HTML (JS + API mode) ---------- */
@@ -500,7 +498,7 @@ ${titleBar(f, p)}  <div class="wb-client">
 ${bodyControls(f, p, { images: imageMap(p, r) })}
   </div>
 </div>
-${siteFoot(p, f)}</body>
+${siteFoot(p)}</body>
 </html>
 `;
   }
@@ -651,7 +649,7 @@ ${bodyControls(f, p, { images: imageMap(p, r), ctlOpts: { native: true }, gridPh
 <?php endif; ?>  </div>
 </form>
 </div>
-${siteFoot(p, f)}</body>
+${siteFoot(p)}</body>
 </html>
 `;
     return php.join('\n') + '\n' + head;
@@ -1095,7 +1093,7 @@ ${titleBar(f, p)}  <div class="wb-client">
 ${bodyControls(f, p, { images: imageMap(p, null) })}
   </div>
 </div>
-${siteFoot(p, f)}${siteOn(p) ? '<script>document.addEventListener("click",function(e){var a=e.target.closest(".wb-site-head a");if(!a)return;e.preventDefault();var m=(a.getAttribute("href")||"").match(/([A-Za-z_][A-Za-z0-9_]*)\\.html$/);if(m&&m[1]!=="index"&&window.WB)WB.open(m[1]);});<\/script>\n' : ''}<script>${js}<\/script>
+${siteFoot(p)}${siteOn(p) ? '<script>document.addEventListener("click",function(e){var a=e.target.closest(".wb-site-head a");if(!a)return;e.preventDefault();var m=(a.getAttribute("href")||"").match(/([A-Za-z_][A-Za-z0-9_]*)\\.html$/);if(m&&m[1]!=="index"&&window.WB)WB.open(m[1]);});<\/script>\n' : ''}<script>${js}<\/script>
 </body></html>`;
   }
 
