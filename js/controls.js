@@ -52,6 +52,7 @@
   const TARGET = P('target', 'Which one', 'When clicked', 'target', { hint: 'The control, page or table the action is for' });
   const INSIDE = P('inside', 'Inside which panel or div', 'When clicked', 'inside', { hint: 'For Open a page inside: the box the page shows in. It is sized to fit' });
   const INNERPAGE = P('innerPage', 'Show which page in it', 'When clicked', 'anypage', { hint: 'The page that shows inside that panel or div' });
+  const AUTOHIDE = P('autoHide', 'Hide when another one opens', 'Page inside', 'bool', { hint: 'Tick this on several panels or divs: opening one hides the others, so only one shows at a time' });
   const SHOWPAGE = P('showPage', 'Show a page inside', 'Page inside', 'pagepick', { hint: 'That page shows inside this box, sized to fit. A button with When clicked = Open a page inside can change it' });
   const MAILTO = P('mailTo', 'Send to (email address)', 'When clicked', 'text', { hint: 'For Send the boxes by email, for example orders@myshop.com' });
   const PROPS = {
@@ -106,12 +107,12 @@
     StatusStrip: [P('items', 'Panels (one per line)', 'Data', 'list')],
     TabControl: [P('tabs', 'Tab pages (one per line)', 'Data', 'list'), P('selectedIndex', 'SelectedIndex', 'Behavior', 'number', { min: 0, max: 50 })],
     Chart: [P('chartType', 'ChartType', 'Appearance', 'select', { options: ['bar', 'line', 'pie', 'doughnut'] }), P('title', 'Title', 'Appearance', 'text'), P('labels', 'Labels (one per line)', 'Data', 'list'), P('values', 'Values (one per line)', 'Data', 'list'), P('labelField', 'LabelField (from DataField table)', 'Data', 'text'), P('valueField', 'ValueField', 'Data', 'text'), P('autoLoad', 'Load data at start', 'Data', 'bool')],
-    GroupBox: [SHOWPAGE],
+    GroupBox: [SHOWPAGE, AUTOHIDE],
     Panel: [P('borderStyle', 'BorderStyle', 'Appearance', 'select', { options: ['none', 'fixedSingle'] }),
       P('popup', 'Show as a pop-up', 'Pop-up', 'bool', { hint: 'Opens in the middle of the screen with the page dimmed behind it. Hidden until a button shows it' }),
       P('popupClose', 'Show a close button (X)', 'Pop-up', 'bool'),
       P('closeOutside', 'Close by clicking outside or Esc', 'Pop-up', 'bool'),
-      SHOWPAGE,
+      SHOWPAGE, AUTOHIDE,
       P('sharedPart', 'Shared part name', 'Shared part', 'text', { hint: 'Give it a name, like Header, to use it on other pages from the toolbox. A change copies to every page that has it' })],
     DataGridView: [P('columns', 'Columns', 'Data', 'columns', { hint: 'Text, checkbox, button, picture, number, money or date columns' }), P('autoLoad', 'Load data at start', 'Data', 'bool'), P('fillForm', 'Clicking a row fills the boxes', 'Data', 'bool', { hint: 'Shows the row in the boxes with the same table, ready for Save or Delete' }),
       P('exportButtons', 'Show Print, CSV and Excel buttons', 'Appearance', 'bool'),
@@ -220,6 +221,7 @@
         vd += ' data-action="' + p.action + '"' + (p.report ? ' data-report="' + esc(p.report) + '"' : '') + (p.target && /^[A-Za-z_][\w]*$/.test(p.target) ? ' data-target="' + esc(p.target) + '"' : '') + (p.action === 'email' && p.mailTo ? ' data-mail-to="' + esc(p.mailTo) + '"' : '') + ((p.action === 'openin' || p.action === 'gotoin') && p.inside && /^[A-Za-z_]\w*$/.test(p.inside) ? ' data-inside="' + esc(p.inside) + '"' : '') + (p.action === 'gotoin' && p.innerPage && /^[A-Za-z_]\w*$/.test(p.innerPage) ? ' data-inner-page="' + esc(p.innerPage) + '"' : '');
       }
       if (p.showPage && /^[A-Za-z_]\w*$/.test(p.showPage) && TYPES[c.type] && TYPES[c.type].container) vd += ' data-show-page="' + esc(p.showPage) + '"';
+      if (p.autoHide && TYPES[c.type] && TYPES[c.type].container) vd += ' data-auto-hide="1"';
       if (p.showEffect && p.showEffect !== 'none') vd += ' data-effect="' + esc(p.showEffect) + '"';
       if (c.type === 'DataGridView' && p.fillForm) vd += ' data-fill-form="1"';
       if (c.type === 'TextBox' && p.filterList && /^[A-Za-z_]\w*$/.test(p.filterList)) vd += ' data-filter-list="' + esc(p.filterList) + '"';
@@ -422,5 +424,5 @@
   const RESERVED = ['Form', 'WB', 'data', 'api', 'MessageBox', 'window', 'document', 'form', 'this', 'class', 'function', 'var', 'let', 'const', 'return', 'new', 'delete', 'default', 'switch', 'case', 'if', 'else', 'for', 'while', 'do', 'in', 'of', 'try', 'catch', 'finally', 'throw', 'typeof', 'instanceof', 'void', 'yield', 'await', 'async', 'import', 'export', 'super', 'null', 'true', 'false', 'undefined', 'NaN', 'Infinity', 'eval', 'arguments'];
   function validName(n) { return NAME_RE.test(n) && RESERVED.indexOf(n) < 0; }
 
-  window.WBControls = { SHOWPAGE, gridColumns, columnLine, COL_KINDS, COL_DOES, ACTIONS, parseMenus, chartSvg, TYPES, COMMON_PROPS, PROPS, HIDE, FORM_PROPS, FORM_EVENTS, DOM_EVENT, propsFor, create, html, validName, phpStr };
+  window.WBControls = { SHOWPAGE, AUTOHIDE, gridColumns, columnLine, COL_KINDS, COL_DOES, ACTIONS, parseMenus, chartSvg, TYPES, COMMON_PROPS, PROPS, HIDE, FORM_PROPS, FORM_EVENTS, DOM_EVENT, propsFor, create, html, validName, phpStr };
 })();

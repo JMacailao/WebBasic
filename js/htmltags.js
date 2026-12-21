@@ -36,7 +36,7 @@
   /* layout boxes: hold other controls */
   [['header', 'Top part of a page or section', 900, 80], ['nav', 'Links to move around', 900, 44], ['main', 'The main content', 900, 400], ['section', 'A part with its own heading', 400, 200],
     ['article', 'A stand-alone piece, like a post', 400, 220], ['aside', 'Side content', 240, 300], ['footer', 'Bottom part', 900, 60], ['div', 'A plain box', 240, 120]].forEach((x) => {
-    tag(x[0], { group: 'HTML layout', tip: x[1], container: true, size: box(x[2], x[3]), props: { content: '' }, own: [TEXT, HTMLON, C.SHOWPAGE] });
+    tag(x[0], { group: 'HTML layout', tip: x[1], container: true, size: box(x[2], x[3]), props: { content: '' }, own: [TEXT, HTMLON, C.SHOWPAGE, C.AUTOHIDE] });
   });
   tag('form', { group: 'HTML layout', tip: 'Groups inputs; fires Submit', container: true, size: box(400, 240), props: { content: '', action: '', method: 'post' }, own: [TEXT, P('action', 'Action (URL; empty = stay here and run Submit)', 'Behavior', 'text'), P('method', 'Method', 'Behavior', 'select', { options: ['post', 'get'] })], events: ['Submit'] });
   tag('fieldset', { group: 'HTML layout', tip: 'A framed group with a <legend>', container: true, size: box(300, 160), props: { legend: 'Details' }, own: [P('legend', 'Legend (title)', 'Appearance', 'text')] });
