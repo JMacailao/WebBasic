@@ -337,6 +337,7 @@ dialog.wb-tag::backdrop{background:rgba(0,0,0,.35)}
 .wb-site.wb-fill .wb-site-main{max-width:none;align-items:stretch;padding-left:max(24px,calc((100% - 1200px) / 2));padding-right:max(24px,calc((100% - 1200px) / 2))}
 .wb-site.wb-fill .wb-form{min-height:0;align-self:stretch}
 .wb-home .wb-site-main,.wb-home.wb-site .wb-site-main{max-width:none;padding:0;align-items:stretch}
+.wb-site-start{padding-top:24px}
 .wb-site-foot{border-top:1px solid var(--s-line);padding:20px 24px;text-align:center;color:var(--s-mute);font-size:14px}
 .wb-site-hero{max-width:1248px;width:100%;box-sizing:border-box;margin:0 auto;padding:72px 24px 40px}
 .wb-site-hero-title{font-weight:700;margin:0 0 12px;font-size:clamp(32px,5vw,52px);line-height:1.1;letter-spacing:-.02em}
@@ -440,7 +441,7 @@ dialog.wb-tag::backdrop{background:rgba(0,0,0,.35)}
   }
 
   function titleBar(f, p) {
-    if (siteOn(p)) return f.showTitleBar === false ? '' : '  <div class="wb-site-title">' + esc(f.title || f.name) + '</div>\n';
+    if (siteOn(p)) return f.showTitleBar === false || isStart(p, f) ? '' : '  <div class="wb-site-title">' + esc(f.title || f.name) + '</div>\n';
     return f.showTitleBar === false ? '' : '  <div class="wb-titlebar"><span>' + esc(f.title || f.name) + '</span><i aria-hidden="true">&#8211;</i><i aria-hidden="true">&#9633;</i><i aria-hidden="true">&#10005;</i></div>\n';
   }
 
@@ -454,16 +455,20 @@ dialog.wb-tag::backdrop{background:rgba(0,0,0,.35)}
   /* The page index.html opens, when one is chosen in Settings (kept by id, so renaming the page keeps it) */
   function startForm(p) { return (p.startPage && p.forms.find((f) => f.id === p.startPage)) || null; }
   function menuForms(p) { const login = auth(p).loginForm; return p.forms.filter((f) => f.name !== login); }
+  /* The start page shows only your own content: no menu bar, heading or footer */
+  function isStart(p, f) { const s = startForm(p); return !!(s && f && s.id === f.id); }
   function siteHead(p, f, r, ext, home) {
     if (!siteOn(p)) return '';
+    if (isStart(p, f)) return '<div class="wb-site-main wb-site-start">\n';
     const fdir = home ? folder(p) : '';
     const login = auth(p).loginForm;
     const links = menuForms(p).map((x) => '<a href="' + esc(fdir + x.name + ext) + '"' + (f && x.name === f.name ? ' aria-current="page"' : '') + '>' + esc(x.title || x.name) + '</a>').join('');
     const signIn = authOn(p) && p.forms.some((x) => x.name === login) ? '<a class="wb-site-signin" href="' + esc(fdir + login + ext) + '"' + (f && f.name === login ? ' aria-current="page"' : '') + '>Sign in</a>' : '';
     return '<div class="wb-site-head"><div class="wb-site-bar"><a class="wb-site-brand" href="' + r + 'index.html">' + esc(p.name) + '</a><div class="wb-site-nav" role="navigation" aria-label="Pages">' + links + signIn + '</div></div></div>\n<div class="wb-site-main">\n';
   }
-  function siteFoot(p) {
+  function siteFoot(p, f) {
     if (!siteOn(p)) return '';
+    if (isStart(p, f)) return '</div>\n';
     return '</div>\n<div class="wb-site-foot">&copy; ' + new Date().getFullYear() + ' ' + esc(p.name) + '</div>\n';
   }
 
@@ -493,7 +498,7 @@ ${titleBar(f, p)}  <div class="wb-client">
 ${bodyControls(f, p, { images: imageMap(p, r) })}
   </div>
 </div>
-${siteFoot(p)}</body>
+${siteFoot(p, f)}</body>
 </html>
 `;
   }
@@ -644,7 +649,7 @@ ${bodyControls(f, p, { images: imageMap(p, r), ctlOpts: { native: true }, gridPh
 <?php endif; ?>  </div>
 </form>
 </div>
-${siteFoot(p)}</body>
+${siteFoot(p, f)}</body>
 </html>
 `;
     return php.join('\n') + '\n' + head;
@@ -1087,7 +1092,7 @@ ${titleBar(f, p)}  <div class="wb-client">
 ${bodyControls(f, p, { images: imageMap(p, null) })}
   </div>
 </div>
-${siteFoot(p)}${siteOn(p) ? '<script>document.addEventListener("click",function(e){var a=e.target.closest(".wb-site-head a");if(!a)return;e.preventDefault();var m=(a.getAttribute("href")||"").match(/([A-Za-z_][A-Za-z0-9_]*)\\.html$/);if(m&&m[1]!=="index"&&window.WB)WB.open(m[1]);});<\/script>\n' : ''}<script>${js}<\/script>
+${siteFoot(p, f)}${siteOn(p) ? '<script>document.addEventListener("click",function(e){var a=e.target.closest(".wb-site-head a");if(!a)return;e.preventDefault();var m=(a.getAttribute("href")||"").match(/([A-Za-z_][A-Za-z0-9_]*)\\.html$/);if(m&&m[1]!=="index"&&window.WB)WB.open(m[1]);});<\/script>\n' : ''}<script>${js}<\/script>
 </body></html>`;
   }
 
