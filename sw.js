@@ -1,6 +1,6 @@
 /* WebBasic service worker: keeps the app working offline.
    Bump VERSION whenever app files change so users get the new version. */
-const VERSION = 'webbasic-v2.4.2';
+const VERSION = 'webbasic-v2.5.0';
 const RUN = 'webbasic-run'; /* files for Run in a browser tab, written by js/run.js */
 const FILES = [
   './',
@@ -62,7 +62,7 @@ self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== VERSION && k !== RUN).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
-/* App files: cache first, refreshed in the background. Everything else (GitHub API, CDNs): network. */
+/* App files: newest version first (so updates show at once), the saved copy when offline. Everything else (GitHub API, CDNs): network. */
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
@@ -71,13 +71,10 @@ self.addEventListener('fetch', (e) => {
   const runBase = new URL('run/', self.registration.scope).pathname;
   if (url.pathname.startsWith(runBase)) { e.respondWith(runFile(url, runBase)); return; }
   e.respondWith(
-    caches.match(req, { ignoreSearch: true }).then((hit) => {
-      const net = fetch(req).then((res) => {
-        if (res && res.ok) { const copy = res.clone(); caches.open(VERSION).then((c) => c.put(req, copy)); }
-        return res;
-      }).catch(() => hit);
-      return hit || net;
-    })
+    fetch(req, { cache: 'no-cache' }).then((res) => {
+      if (res && res.ok) { const copy = res.clone(); caches.open(VERSION).then((c) => c.put(req, copy)); }
+      return res;
+    }).catch(() => caches.match(req, { ignoreSearch: true }).then((hit) => hit || Response.error()))
   );
 });
 

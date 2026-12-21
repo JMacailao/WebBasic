@@ -966,14 +966,18 @@ ${sw}</body>
     const paths = outFiles.map((x) => x.path);
     const version = U.hash(outFiles.map((x) => x.path + ':' + x.content.length + ':' + U.hash(x.content.slice(0, 20000))).join('|'));
     const list = paths.filter((x) => !/\.php$|^api\/|^\.|\.sql$|webbasic\.json|firestore\.rules|README/.test(x));
-    return `/* sw.js - made by WebBasic. Lets the forms open offline. */
+    return `/* sw.js - made by WebBasic. Lets the pages open offline; online it always gets the newest version. */
 const CACHE = 'wb-${version}';
 const FILES = ${JSON.stringify(['./'].concat(list), null, 2)};
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
+/* Newest version first, so a save shows at once; the saved copy only when offline */
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
-  e.respondWith(caches.match(e.request).then((r) => r || fetch(e.request)));
+  e.respondWith(fetch(e.request, { cache: 'no-cache' }).then((res) => {
+    if (res && res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); }
+    return res;
+  }).catch(() => caches.match(e.request, { ignoreSearch: true }).then((r) => r || caches.match('./'))));
 });
 `;
   }
