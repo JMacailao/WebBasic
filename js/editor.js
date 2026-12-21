@@ -15,6 +15,7 @@
     ListBox: '<rect x="4" y="4" width="16" height="16"/><path d="M7 8h10M7 12h10M7 16h6"/>',
     DateTimePicker: '<rect x="4" y="5" width="16" height="15" rx="1"/><path d="M4 10h16M8 3v4M16 3v4"/>',
     FileUpload: '<path d="M12 15V4M7.5 8.5L12 4l4.5 4.5"/><path d="M4 14v5h16v-5"/>',
+    Gallery: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 16l5-5 4 4 3-3 6 6"/><circle cx="15.5" cy="9.5" r="1.5"/>',
     NumericUpDown: '<rect x="3" y="7" width="18" height="10"/><path d="M16 10l1.5-1.5L19 10M16 14l1.5 1.5L19 14"/>',
     LinkLabel: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
     PictureBox: '<rect x="4" y="4" width="16" height="16" rx="2"/><circle cx="9" cy="9" r="1.5"/><path d="M4 16l5-5 4 4 3-3 4 4"/>',
@@ -170,6 +171,7 @@
       <button type="button" class="btn" data-act="undo" ${Store.canUndo(f) ? '' : 'disabled'} title="Undo (Ctrl+Z)">Undo <kbd class="wide">Ctrl+Z</kbd></button>
       <button type="button" class="btn" data-act="redo" ${Store.canRedo(f) ? '' : 'disabled'} title="Redo (Ctrl+Y)">Redo <kbd class="wide">Ctrl+Y</kbd></button>
       <button type="button" class="btn wide" data-act="shortcuts" title="Keyboard shortcuts (Ctrl+/)">Shortcuts</button>
+      <button type="button" class="btn" data-act="check" title="Look for small mistakes on every page">Check</button>
       <span class="sep wide"></span>
       <button type="button" class="btn run-btn" data-act="run" title="${php ? 'Run on XAMPP or with test data' : 'Run in a browser tab'} (F5)">&#9654; Run</button>
       <button type="button" class="btn" data-act="preview" title="Preview inside WebBasic (Shift+F5)">Preview</button>
@@ -196,6 +198,7 @@
       else if (a === 'save') Ed.saveLocal();
       else if (a === 'push') App.pushDialog();
       else if (a === 'zip') App.exportZip();
+      else if (a === 'check') WBCheck.show(false);
       else if (a === 'toggle-left') { Ed.el.left.classList.toggle('open'); Ed.el.right.classList.remove('open'); }
       else if (a === 'toggle-right') { Ed.el.right.classList.toggle('open'); Ed.el.left.classList.remove('open'); }
     };
@@ -236,6 +239,7 @@
       <button type="button" class="btn sm" data-a="snap" aria-pressed="${Ed.snap}">Snap to grid</button>
       <button type="button" class="btn sm" data-a="guides" aria-pressed="${Ed.guides}" title="Dashed lines that show where a tablet, laptop and big screen end on your website">Guides</button>
       <button type="button" class="btn sm" data-a="code" aria-pressed="${Ed.codeOpen}">Code</button>
+      <button type="button" class="btn sm" data-a="phoneview" aria-pressed="${!!Ed.phoneView}" title="See this page on a phone, and change the order of controls on phones">Phone view</button>
       <label class="sr" for="themeSel">Theme of your app</label>
       <select id="themeSel" title="Theme of your app (all forms)">${[['classic', 'Classic Windows'], ['win11', 'Windows 11'], ['dark', 'Dark']].map((t) => '<option value="' + t[0] + '"' + (Store.project.theme === t[0] ? ' selected' : '') + '>Theme: ' + t[1] + '</option>').join('')}</select>
       ${Ed.form.fillWindow ? '<span class="chip blue" title="When opened, this form fills the whole browser window. Use Anchor and Dock to stretch controls.">Fills the window</span>' : ''}
@@ -249,6 +253,7 @@
       if (t.dataset.a === 'snap') { Ed.snap = !Ed.snap; U.pref.set('snap', Ed.snap); }
       if (t.dataset.a === 'guides') { Ed.guides = !Ed.guides; U.pref.set('guides', Ed.guides); }
       if (t.dataset.a === 'code') { Ed.togglePanel('code'); return; }
+      if (t.dataset.a === 'phoneview') { Ed.phoneView = !Ed.phoneView; }
       renderBar();
       Ed.renderCanvas();
     };
@@ -306,8 +311,62 @@
     return f.showTitleBar === false || isStartPage() ? '' : '<div class="wb-site-title" data-form="1">' + U.esc(f.title || f.name) + '</div>';
   }
 
+  /* Brand color and font (Settings) in the design area */
+  function brandStyle() {
+    const p = Store.project;
+    let st = document.getElementById('wb-brand-style');
+    if (!st) { st = document.createElement('style'); st.id = 'wb-brand-style'; document.head.appendChild(st); }
+    const css = WBGen.brandCss(p, '.ed-stage');
+    if (st.textContent !== css) st.textContent = css;
+    let fl = document.getElementById('wb-brand-font');
+    const link = WBGen.fontLink(p);
+    const href = (link.match(/href="(https:\/\/fonts\.googleapis[^"]+)"/) || [])[1] || '';
+    if (href && (!fl || fl.getAttribute('href') !== href)) { if (fl) fl.remove(); fl = document.createElement('link'); fl.id = 'wb-brand-font'; fl.rel = 'stylesheet'; fl.href = href; document.head.appendChild(fl); }
+  }
+
+  /* ---------- Phone view: the page as a phone shows it, and the order of controls on phones ---------- */
+  function phoneGroups(f, pid, depth) {
+    const L = WBLayout;
+    const parent = pid ? L.byId(f, pid) : null;
+    const pages = parent && C.TYPES[parent.type].tabs ? (parent.props.tabs || ['Page 1']).map((t, i) => ({ page: i, label: t })) : [{ page: null, label: '' }];
+    return pages.map((pg) => {
+      const kids = L.children(f, pid, parent && C.TYPES[parent.type].tabs ? pg.page : null);
+      if (!kids.length) return '';
+      const items = WBGen.phoneOrder(kids).map((c, i, arr) => '<li data-id="' + c.id + '"><span class="ed-po-name">' + U.esc(c.name) + '</span><span class="small muted">' + U.esc(C.TYPES[c.type].label || c.type) + '</span>' +
+        '<button type="button" class="icon-btn" data-mv="-1" aria-label="Move ' + U.esc(c.name) + ' up"' + (i ? '' : ' disabled') + '>&#8593;</button><button type="button" class="icon-btn" data-mv="1" aria-label="Move ' + U.esc(c.name) + ' down"' + (i < arr.length - 1 ? '' : ' disabled') + '>&#8595;</button>' +
+        (C.TYPES[c.type].container && depth < 6 ? phoneGroups(f, c.id, depth + 1) : '') + '</li>').join('');
+      return (pg.label ? '<div class="small muted ed-po-tab">' + U.esc(pg.label) + '</div>' : '') + '<ol class="ed-po">' + items + '</ol>';
+    }).join('');
+  }
+  function renderPhone(f, stage) {
+    stage.innerHTML = '<div class="ed-phone-wrap"><div class="ed-phone" aria-label="Phone view"><iframe title="This page on a phone"></iframe></div>' +
+      '<div class="ed-phone-side"><h3>Order on phones</h3><p class="hint">On phones the controls stack from top to bottom. Use the arrows to change the order. Computers keep your design.</p>' +
+      phoneGroups(f, null, 0) + '<button type="button" class="btn sm" data-po="reset">Use the automatic order</button></div></div>';
+    const fr = $('iframe', stage);
+    try { fr.srcdoc = WBGen.previewDoc(f, Store.project, {}); } catch (e) { fr.srcdoc = '<p style="font:14px sans-serif;padding:16px">' + U.esc(e.message) + '</p>'; }
+    $('.ed-phone-side', stage).onclick = (e) => {
+      if (e.target.closest('[data-po="reset"]')) { Ed.change(() => f.controls.forEach((c) => { delete c.phoneIdx; })); U.toast('Automatic phone order'); return; }
+      const b = e.target.closest('[data-mv]');
+      if (!b) return;
+      Ed.phoneMove(b.closest('li').dataset.id, +b.dataset.mv);
+    };
+  }
+  Ed.phoneMove = function (id, dir) {
+    const f = Ed.form, c = f.controls.find((k) => k.id === id);
+    if (!c) return;
+    const sibs = WBGen.phoneOrder(WBLayout.children(f, c.parent || null, c.parent && C.TYPES[(WBLayout.byId(f, c.parent) || {}).type || 'Panel'].tabs ? (+c.page || 0) : null));
+    const i = sibs.indexOf(c), j = i + dir;
+    if (i < 0 || j < 0 || j >= sibs.length) return;
+    sibs.splice(i, 1); sibs.splice(j, 0, c);
+    Ed.change(() => sibs.forEach((k, n) => { k.phoneIdx = n; }));
+    const btn = $('.ed-phone-side li[data-id="' + id + '"] > [data-mv="' + dir + '"]', Ed.el.stage) || $('.ed-phone-side li[data-id="' + id + '"] > [data-mv]', Ed.el.stage);
+    if (btn && !btn.disabled) btn.focus();
+  };
+
   Ed.renderCanvas = function () {
     const f = Ed.form;
+    brandStyle();
+    if (Ed.phoneView) { Ed.el.stage.style.zoom = 1; renderPhone(f, Ed.el.stage); return; }
     const stage = Ed.el.stage;
     stage.style.zoom = Ed.zoom;
     stage.classList.remove('wb-theme-win11', 'wb-theme-dark');
@@ -1207,6 +1266,7 @@
         }
         ghost.remove();
         const client = $('.wb-client', Ed.el.stage);
+        if (!client) { U.toast('Turn off Phone view to place controls.'); return; }
         const r = client.getBoundingClientRect();
         const over = document.elementFromPoint(ev.clientX, ev.clientY);
         if (C.TYPES[type].nonVisual && over && Ed.el.canvas.contains(over)) { Ed.addControl(type, 0, 0); return; }

@@ -374,6 +374,9 @@
         return '<option value="' + U.esc(ov) + '"' + (String(ov) === String(v) ? ' selected' : '') + '>' + U.esc(ol) + '</option>';
       }).join('') + '</select>';
       case 'list': return '<textarea id="' + id + '" rows="3">' + U.esc((Array.isArray(v) ? v : []).join('\n')) + '</textarea>';
+      case 'columns':
+      case 'cells': return '<div style="display:flex;flex-direction:column;gap:4px;width:100%;align-items:flex-start"><span class="small" style="line-height:1.4">' + U.esc(WBColEditor.summary(def.type, v, Ed.primary())) + '</span><button type="button" class="btn sm" id="' + id + '">' + (def.type === 'columns' ? 'Edit columns…' : 'Edit rows and columns…') + '</button></div>';
+      case 'piclist': return '<div style="display:flex;flex-direction:column;gap:4px;width:100%"><textarea id="' + id + '" rows="4">' + U.esc((Array.isArray(v) ? v : []).join('\n')) + '</textarea><select id="' + id + '_add" aria-label="Add a picture"><option value="">Add a picture…</option>' + (Store.project.images || []).map((i) => '<option>' + U.esc(i.name) + '</option>').join('') + '<option value="__upload">Upload…</option></select></div>';
       case 'textarea': return '<textarea id="' + id + '" rows="4">' + U.esc(v) + '</textarea>';
       case 'anchor': {
         const a = String(v || '');
@@ -388,7 +391,7 @@
   function readValue(def, el, old) {
     if (def.type === 'bool') return el.checked;
     if (def.type === 'number' || def.type === 'range') { const n = parseFloat(el.value); return isNaN(n) ? old : n; }
-    if (def.type === 'list') return el.value.split('\n').map((s) => s.trim()).filter((s) => s !== '');
+    if (def.type === 'list' || def.type === 'piclist') return el.value.split('\n').map((s) => s.trim()).filter((s) => s !== '');
     if (def.type === 'anchor') { const on = $$('input:checked', el).map((x) => x.value); return on.length ? on.join(', ') : 'None'; }
     return el.value;
   }
@@ -407,7 +410,8 @@
     defs.forEach((d, i) => {
       const el = $('#' + prefix + i, grid);
       if (!el) return;
-      const ev = (d.type === 'text' || d.type === 'list' || d.type === 'textarea' || d.type === 'name' || d.type === 'color') ? 'change' : 'input';
+      if (d.type === 'columns' || d.type === 'cells') { el.addEventListener('click', () => WBColEditor[d.type](Ed.primary())); return; }
+      const ev = (d.type === 'text' || d.type === 'list' || d.type === 'piclist' || d.type === 'textarea' || d.type === 'name' || d.type === 'color') ? 'change' : 'input';
       el.addEventListener(ev, () => {
         if (d.type === 'image' && el.value === '__upload') {
           const inp = U.el('<input type="file" accept="image/*" class="sr">');
@@ -428,6 +432,24 @@
         el.addEventListener('keydown', () => Store.checkpoint(Ed.form));
         el.addEventListener('change', () => Ed.renderCodeSoon());
       }
+      const addPic = $('#' + prefix + i + '_add', grid);
+      if (addPic) addPic.addEventListener('change', () => {
+        const put = (name) => { el.value = (el.value.replace(/\s+$/, '') ? el.value.replace(/\s+$/, '') + '\n' : '') + name; el.dispatchEvent(new Event('change')); };
+        if (addPic.value === '__upload') {
+          const inp = U.el('<input type="file" accept="image/*" multiple class="sr">');
+          document.body.appendChild(inp);
+          inp.onchange = async () => {
+            const files = Array.prototype.slice.call(inp.files || []);
+            inp.remove();
+            const names = [];
+            for (const file of files) { try { names.push((await Panels.addImage(file)).name); } catch (err) { U.toast(err.message, 'bad'); } }
+            if (names.length) put(names.join('\n')); else Ed.renderRight();
+          };
+          inp.click();
+          return;
+        }
+        if (addPic.value) put(addPic.value);
+      });
       const pick = $('#' + prefix + i + '_c', grid);
       if (pick) {
         /* Dragging in the color picker: one undo step, the canvas updates once per frame,
@@ -511,6 +533,12 @@
       const rank = (k) => (k.type === 'Panel' && k.props.popup ? 0 : C.TYPES[k.type].container ? 1 : 2);
       ctls.sort((x, y) => rank(x) - rank(y) || x.name.localeCompare(y.name));
       list = [['', a === 'close' ? '(the pop-up it is in)' : '(pick one)']].concat(ctls.map((k) => [k.name, k.name + ' (' + (k.type === 'Panel' && k.props.popup ? 'pop-up' : (C.TYPES[k.type].label || k.type)) + ')']));
+    } else if (a === 'refresh') {
+      list = [['', '(every list on this page)']].concat(f.controls.filter((k) => k.type === 'DataGridView' || k.type === 'Chart').map((k) => [k.name, k.name + ' (' + k.type + ')']));
+    } else if (a === 'nexttab' || a === 'prevtab') {
+      list = [['', '(the first tab control)']].concat(f.controls.filter((k) => k.type === 'TabControl').map((k) => [k.name, k.name]));
+    } else if (a === 'copy') {
+      list = [['', '(pick one)']].concat(f.controls.filter((k) => k !== c && !C.TYPES[k.type].nonVisual && !C.TYPES[k.type].container).map((k) => [k.name, k.name + ' (' + (C.TYPES[k.type].label || k.type) + ')']));
     } else if (a === 'open') {
       list = [['', '(pick a page)']].concat(Store.project.forms.filter((x) => x !== f).map((x) => [x.name, x.name + (x.title && x.title !== x.name ? ' (' + x.title + ')' : '')]));
     } else if (a === 'new' || a === 'save' || a === 'delete') {
@@ -532,8 +560,10 @@
     head.push(P('locked', 'Locked', 'Design', 'bool'));
     const layout = C.TYPES[prim.type].nonVisual ? [] : [P('x', 'X', 'Layout', 'number'), P('y', 'Y', 'Layout', 'number'), P('w', 'Width', 'Layout', 'number', { min: 8 }), P('h', 'Height', 'Layout', 'number', { min: 8 })];
     defs = head.concat(defs.filter((d) => d.group === 'Appearance'), layout, defs.filter((d) => d.group !== 'Appearance'));
-    defs = defs.map((d) => (d.type === 'target' ? Object.assign({}, d, { type: 'select', options: targetOptions(prim) }) : d))
-      .filter((d) => !(d.key === 'report' && prim.props.action !== 'report'));
+    defs = defs.map((d) => (d.type === 'target' ? Object.assign({}, d, { type: 'select', options: targetOptions(prim) })
+      : d.type === 'gridpick' ? Object.assign({}, d, { type: 'select', options: [['', '(none)']].concat(Ed.form.controls.filter((k) => k.type === 'DataGridView').map((k) => [k.name, k.name])).concat(prim.props[d.key] && !Ed.form.controls.some((k) => k.name === prim.props[d.key]) ? [[prim.props[d.key], prim.props[d.key] + ' (not found)']] : []) })
+      : d))
+      .filter((d) => !(d.key === 'report' && prim.props.action !== 'report') && !(d.key === 'mailTo' && prim.props.action !== 'email'));
     const get = (d) => (d.key === 'name' || d.key === 'locked' || d.key === 'x' || d.key === 'y' || d.key === 'w' || d.key === 'h') ? prim[d.key] : prim.props[d.key];
     grid.innerHTML = rowsHtml(defs, get, 'cp');
     bindRows(grid, defs, 'cp', (d, el) => {
