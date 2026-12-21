@@ -25,6 +25,7 @@
       siteLook: true,
       startPage: '',
       pageScroll: false,
+      scalePages: true,
       siteBg: '',
       plainPages: true,
       siteFg: '',
@@ -62,6 +63,7 @@
     out.siteLook = p.siteLook !== false;
     out.startPage = typeof p.startPage === 'string' ? p.startPage : '';
     out.pageScroll = p.pageScroll === true;
+    out.scalePages = p.scalePages !== false;
     out.siteBg = /^#[0-9a-fA-F]{6}$/.test(p.siteBg || '') ? p.siteBg : '';
     out.siteFg = /^#[0-9a-fA-F]{6}$/.test(p.siteFg || '') ? p.siteFg : '';
     out.currency = typeof p.currency === 'string' ? p.currency : '';

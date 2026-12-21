@@ -955,6 +955,26 @@ function WBRuntime() {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run); else setTimeout(run, 0);
   }
 
+  /* Scale pages to fit the window (Settings): the whole page zooms, text included, to the window width;
+     with scrolling off it also fits the height. Phones (600px or less) keep the stacked layout. */
+  (function(){
+    function scale(){
+      var b=document.body;if(!b||!b.classList.contains('wb-scale'))return;
+      Array.prototype.forEach.call(document.querySelectorAll('.wb-form'),function(f){
+        f.style.zoom='';
+        if(innerWidth<=600)return;
+        var main=f.parentElement,cs=getComputedStyle(main);
+        var aw=main.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight);
+        var w=f.offsetWidth,h=f.offsetHeight;if(!w||!h)return;
+        var z=aw/w;
+        if(b.classList.contains('wb-noscroll')){var top=f.getBoundingClientRect().top+(document.scrollingElement||document.documentElement).scrollTop;var ah=innerHeight-top-parseFloat(cs.paddingBottom);if(ah>80)z=Math.min(z,ah/h);}
+        z=Math.max(0.3,Math.min(4,z));
+        if(Math.abs(z-1)>0.01)f.style.zoom=String(Math.round(z*1000)/1000);
+      });
+    }
+    addEventListener('resize',scale);addEventListener('load',scale);
+    if(document.readyState!=='loading')scale();else document.addEventListener('DOMContentLoaded',scale);
+  })();
   /* Pages that do not scroll: when zoomed in and the page no longer fits the window, let it scroll */
   (function(){function fit(){var b=document.body;if(!b||!b.classList.contains('wb-noscroll'))return;b.classList.remove('wb-overflow');if(b.scrollHeight>b.clientHeight+1||b.scrollWidth>b.clientWidth+1)b.classList.add('wb-overflow');}addEventListener('resize',fit);addEventListener('load',fit);if(document.readyState!=='loading')fit();else document.addEventListener('DOMContentLoaded',fit);})();
 
