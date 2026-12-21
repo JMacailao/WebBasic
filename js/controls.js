@@ -19,6 +19,7 @@
     ProgressBar:    { group: 'Common', prefix: 'prg', w: 160, h: 20, props: { value: 40, max: 100 }, events: [] },
     HtmlBox:        { group: 'Common', prefix: 'html', w: 200, h: 80, props: { html: '<b>Your HTML</b>' }, events: [] },
     RichTextBox:    { group: 'Common', prefix: 'rtb', w: 260, h: 120, props: { html: '', toolbar: true, readOnly: false, required: false, errorText: '' }, events: ['TextChanged'] },
+    FileUpload:     { group: 'Common', prefix: 'upl', w: 260, h: 32, props: { text: 'Upload file', accept: 'image', multiple: false, maxSizeKB: 1024, shrinkImages: true, required: false, errorText: '' }, events: ['FileChosen'] },
     MenuStrip:      { group: 'Menus & toolbars', prefix: 'mnu', w: 300, h: 26, props: { items: ['File: New, Open, -, Exit', 'Help: About'], dock: 'Top' }, events: ['ItemClicked'] },
     StatusStrip:    { group: 'Menus & toolbars', prefix: 'sts', w: 300, h: 24, props: { items: ['Ready'], dock: 'Bottom' }, events: ['Click'] },
     GroupBox:       { group: 'Containers', prefix: 'grp', w: 240, h: 120, container: true, props: { text: 'GroupBox' }, events: [] },
@@ -72,6 +73,7 @@
     RadioButton: [P('checked', 'Checked', 'Behavior', 'bool'), P('group', 'Group name', 'Behavior', 'text')],
     ComboBox: [P('items', 'Items (one per line)', 'Data', 'list'), P('selectedIndex', 'SelectedIndex', 'Data', 'number', { min: -1, max: 9999 })].concat(LOOKUP, [REQ('Required (must pick one)'), ERR]),
     ListBox: [P('items', 'Items (one per line)', 'Data', 'list'), P('selectedIndex', 'SelectedIndex', 'Data', 'number', { min: -1, max: 9999 })].concat(LOOKUP, [REQ('Required (must pick one)'), ERR]),
+    FileUpload: [P('accept', 'Files allowed', 'Behavior', 'select', { options: ['image', 'pdf', 'document', 'any'], hint: 'image = pictures. document = PDF, Word, Excel, text' }), P('multiple', 'Choose more than one', 'Behavior', 'bool'), P('maxSizeKB', 'Largest file (KB)', 'Behavior', 'number', { min: 10, max: 20480, hint: 'Files are saved with the record, so keep them small. 1024 KB = 1 MB' }), P('shrinkImages', 'Make big photos smaller', 'Behavior', 'bool', { hint: 'Photos wider or taller than 1600 px are made smaller before saving' }), REQ('Required (a file must be chosen)'), ERR],
     DateTimePicker: [P('value', 'Value (YYYY-MM-DD)', 'Data', 'text'), REQ(), P('minValue', 'Earliest date (YYYY-MM-DD or today)', 'Validation', 'text'), P('maxValue', 'Latest date (YYYY-MM-DD or today)', 'Validation', 'text'), ERR],
     NumericUpDown: [P('value', 'Value', 'Data', 'number'), P('min', 'Minimum', 'Data', 'number'), P('max', 'Maximum', 'Data', 'number'), P('step', 'Increment', 'Data', 'number'), REQ(), ERR],
     LinkLabel: [P('href', 'Link (href)', 'Behavior', 'text')],
@@ -131,7 +133,7 @@
     Click: 'click', DoubleClick: 'dblclick', MouseEnter: 'mouseenter', MouseLeave: 'mouseleave',
     TextChanged: 'input', KeyDown: 'keydown', Enter: 'focus', Leave: 'blur',
     CheckedChanged: 'change', SelectedIndexChanged: 'change', ValueChanged: 'change',
-    CellClick: 'cellclick', RowEnter: 'rowenter', Tick: 'tick', ItemClicked: 'itemclicked'
+    CellClick: 'cellclick', RowEnter: 'rowenter', FileChosen: 'filechosen', Tick: 'tick', ItemClicked: 'itemclicked'
   };
 
   function propsFor(type) {
@@ -207,6 +209,14 @@
         const sz = c.type === 'ListBox' ? ' size="' + Math.max(2, Math.floor((c.h - 4) / 17)) + '"' : '';
         const opt = items.map((it, i) => '<option' + (i === +p.selectedIndex ? ' selected' : '') + '>' + esc(it) + '</option>').join('');
         return '<select' + base + nm + ' ' + cls(c.type === 'ListBox' ? 'wb-lst' : 'wb-cbo') + sz + '>' + opt + '</select>';
+      }
+      case 'FileUpload': {
+        const acc = { image: 'image/*', pdf: 'application/pdf,.pdf', document: '.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.rtf,.odt,.ods' }[p.accept] || '';
+        const kb = Math.max(10, Math.round(+p.maxSizeKB || 1024));
+        const extra = opts.designer ? '' : ' data-max-kb="' + kb + '"' + (p.multiple ? ' data-multiple="1"' : '') + (p.shrinkImages !== false ? ' data-shrink="1"' : '');
+        const file = opts.designer ? '' : '<input type="file" class="wb-upl-input"' + (acc ? ' accept="' + acc + '"' : '') + (p.multiple ? ' multiple' : '') + (dis ? ' disabled' : '') + '>';
+        const keep = opts.native && col ? '<input type="hidden"' + nm + ' value="' + phpVal('') + '">' : '';
+        return '<div' + base + ' ' + cls('wb-upl') + extra + '><label class="wb-btn wb-upl-btn">' + file + '<span>' + esc(p.text || 'Upload file') + '</span></label><img class="wb-upl-thumb" alt="" hidden><span class="wb-upl-name" data-empty="No file chosen">No file chosen</span>' + keep + '</div>';
       }
       case 'DateTimePicker':
         return '<input' + base + nm + ' ' + cls('wb-date') + ' type="date" value="' + esc(p.value || '') + '"' + (opts.designer ? ' readonly' : '') + '>';

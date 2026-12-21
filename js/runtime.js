@@ -234,6 +234,7 @@ function WBRuntime() {
     if (c.contains('wb-cbo')) return 'ComboBox';
     if (c.contains('wb-lst')) return 'ListBox';
     if (c.contains('wb-date')) return 'DateTimePicker';
+    if (c.contains('wb-upl')) return 'FileUpload';
     if (c.contains('wb-num')) return 'NumericUpDown';
     if (c.contains('wb-link')) return 'LinkLabel';
     if (c.contains('wb-pic')) return 'PictureBox';
@@ -250,6 +251,90 @@ function WBRuntime() {
     return 'Control';
   }
 
+  /* ---------------- Upload control ---------------- */
+  function uplValue(el) {
+    var f = el.__wbFiles || [];
+    if (!f.length) return '';
+    if (el.hasAttribute('data-multiple')) return JSON.stringify(f.map(function (x) { return { name: x.name, url: x.url }; }));
+    return f[0].url;
+  }
+  function uplShow(el, files) {
+    el.__wbFiles = files;
+    var name = files.map(function (x) { return x.name; }).join(', ');
+    el.setAttribute('data-name', name);
+    var n = el.querySelector('.wb-upl-name');
+    if (n) n.textContent = name || n.getAttribute('data-empty') || '';
+    var th = el.querySelector('.wb-upl-thumb'), first = files[0];
+    if (th) {
+      if (first && /^data:image\/|\.(png|jpe?g|gif|webp|svg)(\?|$)/i.test(first.url)) { th.src = first.url; th.hidden = false; }
+      else { th.hidden = true; th.removeAttribute('src'); }
+    }
+    var h = el.querySelector('input[type=hidden]');
+    if (h) h.value = uplValue(el);
+  }
+  function uplSet(el, v) {
+    var files = [];
+    if (Array.isArray(v)) files = v;
+    else if (v) {
+      var s = String(v);
+      if (s.charAt(0) === '[') { try { files = JSON.parse(s); } catch (e) { files = []; } }
+      else files = [s];
+    }
+    files = files.map(function (x) {
+      if (typeof x === 'string') return { name: x.indexOf('data:') === 0 ? 'Saved file' : decodeURIComponent(x.split('/').pop().split('?')[0]), url: x };
+      return { name: x.name || 'file', url: x.url || '' };
+    });
+    uplShow(el, files);
+  }
+  function uplRead(file, shrink) {
+    return new Promise(function (resolve, reject) {
+      var r = new FileReader();
+      r.onerror = function () { reject(new Error('Could not read ' + file.name)); };
+      r.onload = function () {
+        var url = r.result;
+        if (!shrink || !/^image\/(jpeg|png|webp)$/.test(file.type)) { resolve(url); return; }
+        var img = new Image();
+        img.onerror = function () { resolve(url); };
+        img.onload = function () {
+          var max = 1600, w = img.naturalWidth, h = img.naturalHeight;
+          if (w <= max && h <= max) { resolve(url); return; }
+          var k = Math.min(max / w, max / h), cv = document.createElement('canvas');
+          cv.width = Math.round(w * k); cv.height = Math.round(h * k);
+          cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+          var out = file.type === 'image/png' ? cv.toDataURL('image/png') : cv.toDataURL('image/jpeg', 0.85);
+          resolve(out.length < url.length ? out : url);
+        };
+        img.src = url;
+      };
+      r.readAsDataURL(file);
+    });
+  }
+  function uplInit(el) {
+    if (el.__wbUpl) return;
+    el.__wbUpl = true;
+    var h = el.querySelector('input[type=hidden]');
+    if (h && h.value) uplSet(el, h.value);
+    var inp = el.querySelector('.wb-upl-input');
+    if (!inp) return;
+    var maxKb = Number(el.getAttribute('data-max-kb')) || 0, shrink = el.hasAttribute('data-shrink');
+    inp.addEventListener('change', function () {
+      var list = Array.prototype.slice.call(inp.files || []);
+      inp.value = '';
+      if (!list.length) return;
+      Promise.all(list.map(function (f) { return uplRead(f, shrink).then(function (url) { return { name: f.name, url: url }; }); })).then(function (files) {
+        var big = files.filter(function (x) { return maxKb && x.url.length * 0.75 / 1024 > maxKb; });
+        if (big.length) { MessageBox.show(big[0].name + ' is too big. The largest file allowed is ' + maxKb + ' KB.', 'Upload'); return; }
+        uplShow(el, files);
+        el.classList.remove('wb-invalid');
+        el.dispatchEvent(new CustomEvent('filechosen', { bubbles: true }));
+      }).catch(function (e) { MessageBox.show(e.message, 'Upload'); });
+    });
+  }
+  (function () {
+    function all() { Array.prototype.forEach.call(document.querySelectorAll('.wb-upl'), function (el) { uplInit(el); }); }
+    if (document.readyState !== 'loading') all(); else document.addEventListener('DOMContentLoaded', all);
+  })();
+
   function wrap(el) {
     if (!el) return null;
     if (el.__wb) return el.__wb;
@@ -263,6 +348,7 @@ function WBRuntime() {
     var ctl = {
       el: el, type: type, name: el.id,
       get text() {
+        if (type === 'FileUpload') return el.getAttribute('data-name') || '';
         if (type === 'TextBox' || type === 'DateTimePicker' || type === 'NumericUpDown') return el.value;
         if (type === 'RichTextBox') return rtbBody.innerText;
         if (type === 'StatusStrip') { var sp = el.querySelector('span'); return sp ? sp.textContent : ''; }
@@ -273,6 +359,7 @@ function WBRuntime() {
         return el.textContent;
       },
       set text(v) {
+        if (type === 'FileUpload') { uplInit(el); uplSet(el, v); return; }
         v = v == null ? '' : String(v);
         if (type === 'TextBox' || type === 'DateTimePicker' || type === 'NumericUpDown') { el.value = v; return; }
         if (type === 'RichTextBox') { rtbBody.textContent = v; return; }
@@ -282,7 +369,10 @@ function WBRuntime() {
         if (type === 'GroupBox') { el.querySelector('.wb-grp-title').textContent = v; el.setAttribute('aria-label', v); return; }
         el.textContent = v;
       },
+      /* Upload: the chosen files, each { name, url } (url is the file itself, as a data: address) */
+      get files() { return type === 'FileUpload' ? (el.__wbFiles || []).slice() : []; },
       get value() {
+        if (type === 'FileUpload') return uplValue(el);
         if ((type === 'ComboBox' || type === 'ListBox') && el.hasAttribute('data-value-member')) return ctl.selectedValue;
         if (type === 'NumericUpDown') return el.value === '' ? 0 : Number(el.value);
         if (type === 'CheckBox') return inner.checked;
@@ -290,6 +380,7 @@ function WBRuntime() {
         return ctl.text;
       },
       set value(v) {
+        if (type === 'FileUpload') { uplInit(el); uplSet(el, v); return; }
         if ((type === 'ComboBox' || type === 'ListBox') && el.hasAttribute('data-value-member')) { ctl.selectedValue = v; return; }
         if (type === 'CheckBox') { inner.checked = !!v; return; }
         if (type === 'ProgressBar') { el.value = Number(v) || 0; return; }
@@ -421,7 +512,12 @@ function WBRuntime() {
         cols.forEach(function (c, ci) {
           var td = document.createElement('td');
           var v = Array.isArray(r) ? r[ci] : r[c];
-          td.textContent = v == null ? '' : (typeof v === 'object' ? JSON.stringify(v) : v);
+          /* Uploaded files: a small picture, or the word File, never the whole file as text */
+          var sv = typeof v === 'string' ? v : '';
+          if (/^data:image\//.test(sv)) { var im = document.createElement('img'); im.src = sv; im.alt = ''; im.style.cssText = 'height:24px;width:auto;display:block;border-radius:2px'; td.appendChild(im); }
+          else if (/^data:/.test(sv)) td.textContent = 'File';
+          else if (/^\[\{"name"/.test(sv)) { try { td.textContent = JSON.parse(sv).map(function (x) { return x.name; }).join(', '); } catch (e) { td.textContent = 'Files'; } }
+          else td.textContent = v == null ? '' : (typeof v === 'object' ? JSON.stringify(v) : v);
           tr.appendChild(td);
         });
         tb.appendChild(tr);
@@ -533,6 +629,7 @@ function WBRuntime() {
     var min = el.getAttribute('data-min'), max = el.getAttribute('data-max');
     var fail = function (m) { return custom || m; };
     if (t === 'CheckBox') return req && !c.checked ? fail(VMSG.check) : '';
+    if (t === 'FileUpload') return req && !c.value ? fail('Please choose a file.') : '';
     if (t === 'ComboBox' || t === 'ListBox') return req && (el.selectedIndex < 0 || c.text === '') ? fail(VMSG.pick) : '';
     var v = String(t === 'RichTextBox' ? c.text : (el.value == null ? '' : el.value)).trim();
     if (v === '') return req ? fail(VMSG.required) : '';
@@ -793,7 +890,7 @@ function WBRuntime() {
           var c = wrap(x), col = x.getAttribute('data-field').split('.').pop();
           if (c.type === 'RadioButton') { if (c.checked) rec[col] = c.text; return; }
           if (c.type === 'CheckBox') { rec[col] = c.checked; return; }
-          if (c.type === 'NumericUpDown') { rec[col] = c.value; return; }
+          if (c.type === 'NumericUpDown' || c.type === 'FileUpload') { rec[col] = c.value; return; }
           if (c.type === 'ComboBox' || c.type === 'ListBox') { rec[col] = c.selectedValue; return; }
           if (c.type === 'DataGridView' || c.type === 'PictureBox' || c.type === 'Chart') return;
           rec[col] = c.text;
@@ -811,6 +908,7 @@ function WBRuntime() {
           if (c.type === 'DataGridView' || c.type === 'Chart') return;
           if (c.type === 'ComboBox' || c.type === 'ListBox') { c.selectedValue = rec[col]; return; }
           if (c.type === 'PictureBox') { if (rec[col]) c.image = rec[col]; return; }
+          if (c.type === 'FileUpload') { c.value = rec[col]; return; }
           c.text = rec[col];
         });
       },
