@@ -157,6 +157,7 @@
     else if (template === 'login') f = loginForm(name);
     else f = Store.normalizeForm({ name, title: name, width: size.width || 960, height: size.height || 600, layoutVersion: 2 });
     f.fillWindow = true;
+    f.showTitleBar = false; /* new pages start as a plain page, not a window with a title bar */
     f.name = name;
     Store.project.forms.push(f);
     Store.log('Created form ' + name);
