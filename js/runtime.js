@@ -224,6 +224,7 @@ function WBRuntime() {
 
   /* ---------------- Controls ---------------- */
   function typeOf(el) {
+    if (el.hasAttribute && el.hasAttribute('data-wbtag')) return 'Tag_' + el.getAttribute('data-wbtag');
     var c = el.classList;
     if (c.contains('wb-btn')) return 'Button';
     if (c.contains('wb-lbl')) return 'Label';
@@ -442,6 +443,7 @@ function WBRuntime() {
         el.dispatchEvent(new CustomEvent('cellclick', { detail: detail }));
       });
     }
+    if (type.indexOf('Tag_') === 0) tagExtras(ctl, el, type.slice(4));
     el.__wb = ctl;
     return ctl;
   }
@@ -864,11 +866,74 @@ function WBRuntime() {
   }
 
   var CONTAINERS = { TabControl: 1, GroupBox: 1, Panel: 1 };
+  /* Plain HTML tags: .text, .value, .html and the element's own abilities */
+  var FIELDS = { input: 1, textarea: 1, select: 1 };
+  function tagExtras(ctl, el, tag) {
+    var part = function () {
+      if (tag === 'figure') return el.querySelector('figcaption');
+      if (tag === 'details') return el.querySelector('summary');
+      if (tag === 'fieldset') return el.querySelector('legend');
+      if (el.classList.contains('wb-tagbox')) { var s = el.querySelector(':scope > .wb-tag-text'); if (!s) { s = document.createElement('span'); s.className = 'wb-tag-text'; el.insertBefore(s, el.firstChild); } return s; }
+      return el;
+    };
+    var def = function (name, get, set) { Object.defineProperty(ctl, name, { configurable: true, enumerable: true, get: get, set: set }); };
+    def('tag', function () { return tag; });
+    def('text', function () {
+      if (FIELDS[tag]) return el.type === 'checkbox' || el.type === 'radio' ? (el.checked ? el.value : '') : el.value;
+      return part().textContent;
+    }, function (v) {
+      v = v == null ? '' : String(v);
+      if (FIELDS[tag]) { el.value = v; return; }
+      if (tag === 'img') { el.alt = v; return; }
+      var t = part();
+      if (t === el && (tag === 'p' || tag === 'address' || tag === 'blockquote')) { t.textContent = ''; v.split('\n').forEach(function (line, i) { if (i) t.appendChild(document.createElement('br')); t.appendChild(document.createTextNode(line)); }); }
+      else t.textContent = v;
+    });
+    def('html', function () { return tag === 'template' ? el.innerHTML : part().innerHTML; }, function (v) { if (el.classList.contains('wb-tagbox') && tag !== 'template') part().innerHTML = v; else el.innerHTML = v; });
+    def('value', function () {
+      if (tag === 'progress' || tag === 'meter') return Number(el.value);
+      if (tag === 'input' && (el.type === 'number' || el.type === 'range')) return el.value === '' ? 0 : Number(el.value);
+      if (tag === 'input' && (el.type === 'checkbox' || el.type === 'radio')) return el.checked;
+      if (tag === 'select' && el.multiple) return Array.prototype.filter.call(el.options, function (o) { return o.selected; }).map(function (o) { return o.value; });
+      return 'value' in el ? el.value : ctl.text;
+    }, function (v) {
+      if (tag === 'input' && (el.type === 'checkbox' || el.type === 'radio')) { el.checked = !!v; return; }
+      if (tag === 'select' && el.multiple && Array.isArray(v)) { Array.prototype.forEach.call(el.options, function (o) { o.selected = v.indexOf(o.value) >= 0; }); return; }
+      if ('value' in el) el.value = v; else ctl.text = v;
+    });
+    def('checked', function () { return !!el.checked; }, function (v) { el.checked = !!v; });
+    def('items', function () { if (tag === 'select') return Array.prototype.map.call(el.options, function (o) { return o.text; }); return Array.prototype.map.call(el.querySelectorAll(':scope > li, :scope > dt'), function (x) { return x.textContent; }); },
+      function (list) {
+        list = Array.isArray(list) ? list : [];
+        el.innerHTML = '';
+        list.forEach(function (x) { var n = document.createElement(tag === 'select' ? 'option' : tag === 'dl' ? 'dt' : 'li'); n.textContent = tag === 'dl' ? String(x).split(':')[0] : x; el.appendChild(n); if (tag === 'dl') { var d = document.createElement('dd'); d.textContent = String(x).indexOf(':') < 0 ? '' : String(x).slice(String(x).indexOf(':') + 1).trim(); el.appendChild(d); } });
+      });
+    ['src', 'href', 'open', 'currentTime', 'paused', 'duration', 'volume', 'muted', 'loop', 'max', 'min', 'placeholder'].forEach(function (k) {
+      if (!(k in el)) return;
+      def(k, function () { return el[k]; }, function (v) { el[k] = v; });
+    });
+    ['play', 'pause', 'load', 'show', 'showModal', 'close', 'getContext', 'toDataURL', 'reset', 'submit', 'requestSubmit', 'select'].forEach(function (k) {
+      if (typeof el[k] === 'function') ctl[k] = function () { return el[k].apply(el, arguments); };
+    });
+    ctl.attr = function (name, value) { if (arguments.length < 2) return el.getAttribute(name); if (value == null || value === false) el.removeAttribute(name); else el.setAttribute(name, value === true ? '' : value); return ctl; };
+    /* tables: rows as arrays of cell text; set to an array of arrays or objects */
+    if (tag === 'table') {
+      def('rows', function () { return Array.prototype.map.call(el.querySelectorAll('tbody tr'), function (tr) { return Array.prototype.map.call(tr.cells, function (c) { return c.textContent; }); }); },
+        function (rows) {
+          var tb = el.tBodies[0] || el.appendChild(document.createElement('tbody'));
+          tb.innerHTML = '';
+          (rows || []).forEach(function (r) { var tr = tb.insertRow(); (Array.isArray(r) ? r : Object.keys(r).map(function (k) { return r[k]; })).forEach(function (v) { tr.insertCell().textContent = v == null ? '' : v; }); });
+        });
+    }
+    /* a <form> with no Action stays on the page and runs its Submit event */
+    if (tag === 'form' && el.tagName === 'FORM' && !el.getAttribute('action')) el.addEventListener('submit', function (e) { e.preventDefault(); });
+  }
+
   function wire(ctl, evt, fn, domEvt) {
     if (!ctl || typeof fn !== 'function') return;
     ctl.on(domEvt, function (e) {
       /* events of controls inside a container are not the container's own events */
-      if (CONTAINERS[ctl.type] && e && e.target && e.target.closest && e.target.closest('[id]') !== ctl.el) return;
+      if ((CONTAINERS[ctl.type] || (ctl.el && ctl.el.classList.contains('wb-tagbox'))) && e && e.target && e.target.closest && e.target.closest('[id]') !== ctl.el) return;
       var arg = e && e.detail && typeof e.detail === 'object' ? Object.assign({ originalEvent: e }, e.detail) : e;
       try {
         var r = fn.call(ctl, ctl, arg);

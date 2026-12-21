@@ -109,7 +109,15 @@
     P('height', 'Height', 'Layout', 'number', { min: 80, max: 4000 }),
     P('fillWindow', 'Fill the browser window', 'Layout', 'bool'),
     P('requireSignIn', 'Requires sign-in', 'Security', 'bool'),
-    P('roles', 'Allowed roles (empty = any)', 'Security', 'text', { hint: 'admin, staff' })
+    P('roles', 'Allowed roles (empty = any)', 'Security', 'text', { hint: 'admin, staff' }),
+    P('lang', '<html lang> (language)', 'Page (<head>)', 'text', { hint: 'en, fil, es…' }),
+    P('metaDescription', '<meta> description', 'Page (<head>)', 'textarea', { hint: 'Shown by search engines' }),
+    P('metaKeywords', '<meta> keywords', 'Page (<head>)', 'text'),
+    P('metaAuthor', '<meta> author', 'Page (<head>)', 'text'),
+    P('themeColor', '<meta> theme-color', 'Page (<head>)', 'color'),
+    P('headLinks', '<link> stylesheets, fonts and icons (one URL per line)', 'Page (<head>)', 'list', { hint: 'A .css address becomes a stylesheet; .ico, .png or .svg becomes the tab icon' }),
+    P('headScripts', '<script src> files (one URL per line)', 'Page (<head>)', 'list', { hint: 'Loaded before your code, for example a chart library' }),
+    P('headExtra', 'More <head> tags (meta, link)', 'Page (<head>)', 'textarea', { hint: 'Only <meta> and <link> tags are kept' })
   ];
   const FORM_EVENTS = ['Load'];
 
@@ -207,10 +215,10 @@
       case 'ProgressBar':
         return '<progress' + base + ' ' + cls('wb-prog') + ' value="' + esc(p.value) + '" max="' + esc(p.max || 100) + '"></progress>';
       case 'HtmlBox':
-        return '<div' + base + ' ' + cls('wb-html') + '>' + (p.html || '') + '</div>';
+        return '<div' + base + ' ' + cls('wb-html') + '>' + (opts.designer && window.WBControls.safeHtml ? window.WBControls.safeHtml(p.html || '') : (p.html || '')) + '</div>';
       case 'RichTextBox':
         return '<div' + base + ' ' + cls('wb-rtb') + '>' + (p.toolbar ? '<div class="wb-rtb-bar" role="toolbar"><button type="button" data-cmd="bold" title="Bold"><b>B</b></button><button type="button" data-cmd="italic" title="Italic"><i>I</i></button><button type="button" data-cmd="underline" title="Underline"><u>U</u></button><button type="button" data-cmd="insertUnorderedList" title="Bullets">&#8226;</button></div>' : '') +
-          '<div class="wb-rtb-body"' + (opts.designer || p.readOnly ? '' : ' contenteditable="true"') + ' role="textbox" aria-multiline="true">' + (p.html || '') + '</div></div>';
+          '<div class="wb-rtb-body"' + (opts.designer || p.readOnly ? '' : ' contenteditable="true"') + ' role="textbox" aria-multiline="true">' + (opts.designer && window.WBControls.safeHtml ? window.WBControls.safeHtml(p.html || '') : (p.html || '')) + '</div></div>';
       case 'MenuStrip': {
         const menus = parseMenus(p.items);
         return '<nav' + base + ' ' + cls('wb-menu') + ' data-items="' + esc(JSON.stringify(menus)) + '">' + menus.map((m) => '<button type="button" class="wb-menu-top"' + (opts.designer ? ' tabindex="-1"' : '') + '>' + esc(m.text) + '</button>').join('') + '</nav>';
@@ -240,6 +248,7 @@
         return '<div' + base + ' ' + cls('wb-grid' + (p.exportButtons ? ' has-bar' : '')) + ' data-columns="' + esc(cols.join(',')) + '">' + bar + '<table>' + head + '<tbody>' + body + '</tbody></table></div>';
       }
       default:
+        if (window.WBControls.renderTag && String(c.type).indexOf('Tag_') === 0 && TYPES[c.type] && TYPES[c.type].tag) return window.WBControls.renderTag(c, opts, { base, cls, nm });
         return '<div' + base + ' ' + cls('wb-unknown') + '></div>';
     }
   }
@@ -304,5 +313,5 @@
   const RESERVED = ['Form', 'WB', 'data', 'api', 'MessageBox', 'window', 'document', 'form', 'this', 'class', 'function', 'var', 'let', 'const', 'return', 'new', 'delete', 'default', 'switch', 'case', 'if', 'else', 'for', 'while', 'do', 'in', 'of', 'try', 'catch', 'finally', 'throw', 'typeof', 'instanceof', 'void', 'yield', 'await', 'async', 'import', 'export', 'super', 'null', 'true', 'false', 'undefined', 'NaN', 'Infinity', 'eval', 'arguments'];
   function validName(n) { return NAME_RE.test(n) && RESERVED.indexOf(n) < 0; }
 
-  window.WBControls = { parseMenus, chartSvg, TYPES, COMMON_PROPS, PROPS, FORM_PROPS, FORM_EVENTS, DOM_EVENT, propsFor, create, html, validName, phpStr };
+  window.WBControls = { parseMenus, chartSvg, TYPES, COMMON_PROPS, PROPS, HIDE, FORM_PROPS, FORM_EVENTS, DOM_EVENT, propsFor, create, html, validName, phpStr };
 })();

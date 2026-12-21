@@ -35,10 +35,42 @@
   function toolsPanel(body) {
     const groups = {};
     Object.keys(C.TYPES).forEach((t) => { (groups[C.TYPES[t].group] = groups[C.TYPES[t].group] || []).push(t); });
-    body.innerHTML = Object.keys(groups).map((g) => '<div class="tool-group">' + g + '</div>' +
-      groups[g].map((t) => '<button type="button" class="tool" data-type="' + t + '" aria-pressed="' + (Ed.placing === t) + '" title="Drag onto the form, or tap then tap the form">' + Ed.icon(t) + t + '</button>').join('')).join('') +
+    const shut = U.pref.get('toolsClosed', ['HTML page', 'HTML layout', 'HTML text', 'HTML lists and tables', 'HTML forms', 'HTML media']);
+    const toolBtn = (t) => {
+      const d = C.TYPES[t];
+      const name = d.label || t;
+      const tip = (d.tip ? d.tip + '. ' : '') + (d.page ? 'Opens the page settings' : 'Drag onto the form, or tap then tap the form');
+      return '<button type="button" class="tool' + (d.label ? ' tag-tool' : '') + '" data-type="' + t + '" data-find="' + U.esc((name + ' ' + (d.tip || '') + ' ' + d.group).toLowerCase()) + '" aria-pressed="' + (Ed.placing === t) + '" title="' + U.esc(tip) + '">' + Ed.icon(t) + '<span>' + U.esc(name) + '</span></button>';
+    };
+    body.innerHTML = '<div class="tool-find"><label class="sr" for="toolFind">Find a tool</label><input id="toolFind" type="search" placeholder="Find a tool, like table or <h1>" autocomplete="off"></div>' +
+      Object.keys(groups).map((g) => '<details class="tool-sec" data-g="' + U.esc(g) + '"' + (shut.indexOf(g) >= 0 ? '' : ' open') + '><summary class="tool-group">' + U.esc(g) + ' <span class="n">' + groups[g].length + '</span></summary>' +
+        groups[g].map(toolBtn).join('') + '</details>').join('') +
+      '<p class="tool-none hint" hidden style="margin:8px">No tool matches.</p>' +
       '<p class="hint" style="margin:12px 8px">Drag a control onto the form. On a phone: tap a control, then tap the form. Press Enter on a control here to add it.</p>';
-    $$('.tool', body).forEach(Ed.bindTool);
+    $$('.tool', body).forEach((b) => {
+      const d = C.TYPES[b.dataset.type];
+      if (d.page) b.addEventListener('click', () => Ed.pageTag(d.page));
+      else if (d.special === 'br') b.addEventListener('click', () => Ed.lineBreak());
+      else Ed.bindTool(b);
+    });
+    $$('.tool-sec', body).forEach((sec) => sec.addEventListener('toggle', () => {
+      if ($('#toolFind', body).value) return;
+      const closed = $$('.tool-sec', body).filter((x) => !x.open).map((x) => x.dataset.g);
+      U.pref.set('toolsClosed', closed);
+    }));
+    const find = $('#toolFind', body);
+    find.addEventListener('input', () => {
+      const q = find.value.trim().toLowerCase().replace(/^<|>$/g, '');
+      let any = false;
+      $$('.tool-sec', body).forEach((sec) => {
+        let hit = 0;
+        $$('.tool', sec).forEach((b) => { const ok = !q || b.dataset.find.indexOf(q) >= 0; b.hidden = !ok; if (ok) hit++; });
+        sec.hidden = q && !hit;
+        if (q) sec.open = hit > 0; else sec.open = U.pref.get('toolsClosed', shut).indexOf(sec.dataset.g) < 0;
+        if (hit) any = true;
+      });
+      $('.tool-none', body).hidden = any;
+    });
   }
 
   function filesPanel(body) {
@@ -277,7 +309,7 @@
       return;
     }
     R.onclick = null;
-    const opts = '<option value="">' + U.esc(f.name) + ' (Form)</option>' + f.controls.slice().sort((a, b) => a.name.localeCompare(b.name)).map((c) => '<option value="' + c.id + '"' + (prim && prim.id === c.id && sel.length === 1 ? ' selected' : '') + '>' + U.esc(c.name) + ' — ' + c.type + '</option>').join('') + (sel.length > 1 ? '<option selected disabled>' + sel.length + ' controls selected</option>' : '');
+    const opts = '<option value="">' + U.esc(f.name) + ' (Form)</option>' + f.controls.slice().sort((a, b) => a.name.localeCompare(b.name)).map((c) => '<option value="' + c.id + '"' + (prim && prim.id === c.id && sel.length === 1 ? ' selected' : '') + '>' + U.esc(c.name) + ' — ' + U.esc(C.TYPES[c.type] && C.TYPES[c.type].label || c.type) + '</option>').join('') + (sel.length > 1 ? '<option selected disabled>' + sel.length + ' controls selected</option>' : '');
     R.innerHTML = `<div class="tabs" role="tablist"><button type="button" role="tab" data-t="props" aria-selected="${Ed.rightTab === 'props'}">Properties</button><button type="button" role="tab" data-t="events" aria-selected="${Ed.rightTab === 'events'}">Events</button><button type="button" class="icon-btn ed-only-small" data-a="close" aria-label="Close" style="margin-left:auto">&#10005;</button><button type="button" class="icon-btn panel-btn only-wide" data-a="min" aria-label="Minimize properties" title="Minimize properties (Ctrl+Alt+2)">&#187;</button></div>
       <div class="prop-target"><label class="sr" for="propTarget">Selected object</label><select id="propTarget">${opts}</select></div>
       <div class="side-body" style="padding:0"></div>
@@ -350,7 +382,7 @@
     return defs.map((d, i) => {
       const head = d.group !== g ? '<div class="g">' + (g = d.group) + '</div>' : '';
       const id = prefix + i;
-      return head + '<div class="r"><label for="' + id + '" title="' + U.esc(d.label) + '">' + U.esc(d.label) + '</label><div>' + editorFor(d, get(d), id) + '</div></div>';
+      return head + '<div class="r" data-key="' + U.esc(d.key) + '"><label for="' + id + '" title="' + U.esc(d.label) + '">' + U.esc(d.label) + '</label><div>' + editorFor(d, get(d), id) + '</div></div>';
     }).join('');
   }
 

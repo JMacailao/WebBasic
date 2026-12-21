@@ -60,6 +60,27 @@
     return out;
   }
 
+  /* <head> extras from the form's Page settings: lang, meta, link, script */
+  function langOf(f) { return /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(f.lang || '') ? f.lang : 'en'; }
+  function headExtras(f) {
+    const ok = C.okUrl || ((u) => u);
+    const out = [];
+    if (f.metaDescription) out.push('<meta name="description" content="' + esc(String(f.metaDescription).replace(/\s+/g, ' ').trim()) + '">');
+    if (f.metaKeywords) out.push('<meta name="keywords" content="' + esc(f.metaKeywords) + '">');
+    if (f.metaAuthor) out.push('<meta name="author" content="' + esc(f.metaAuthor) + '">');
+    if (/^#[0-9a-f]{3,8}$/i.test(f.themeColor || '')) out.push('<meta name="theme-color" content="' + f.themeColor + '">');
+    (f.headLinks || []).map(ok).filter(Boolean).forEach((u) => {
+      const path = u.split(/[?#]/)[0].toLowerCase();
+      out.push(/\.(ico|png|svg|webp|gif|jpe?g)$/.test(path) ? '<link rel="icon" href="' + esc(u) + '">' : '<link rel="stylesheet" href="' + esc(u) + '">');
+    });
+    String(f.headExtra || '').match(/<(meta|link)\b[^<>]*>/gi)?.forEach((tag) => { if (!/\son\w+\s*=|javascript:/i.test(tag)) out.push(tag); });
+    return out.length ? out.join('\n') + '\n' : '';
+  }
+  function headScripts(f) {
+    const ok = C.okUrl || ((u) => u);
+    return (f.headScripts || []).map(ok).filter(Boolean).map((u) => '<script src="' + esc(u) + '" defer></script>\n').join('');
+  }
+
   /* Reports: the designs (by name) and the function that draws them */
   function reportsJs(p) {
     const defs = {};
@@ -78,7 +99,7 @@
 .wb-titlebar i{width:44px;height:30px;line-height:30px;text-align:center;font-style:normal}
 .wb-titlebar i:last-child:hover{background:#c42b1c;color:#fff}
 .wb-client{position:relative;overflow:hidden}
-.wb-client>*,.wb-grp>[id],.wb-pnl>[id],.wb-tabpage>[id]{position:absolute;box-sizing:border-box;margin:0;font:inherit;color:inherit}
+.wb-client>*,.wb-grp>[id],.wb-pnl>[id],.wb-tabpage>[id],.wb-tagbox>[id]{position:absolute;box-sizing:border-box;margin:0;font:inherit;color:inherit}
 .wb-btn{background:#e1e1e1;border:1px solid #adadad;padding:0 6px;cursor:pointer;font:inherit;color:#000}
 .wb-btn:hover{background:#e5f1fb;border-color:#0078d7}
 .wb-btn:active{background:#cce4f7;border-color:#005499}
@@ -145,6 +166,36 @@ textarea.wb-txt{resize:none}
 .wb-fill .wb-form{width:auto!important;min-height:100vh;border:0;box-shadow:none;display:flex;flex-direction:column}
 .wb-fill .wb-titlebar i{display:none}
 .wb-fill .wb-client{flex:1;height:auto!important}
+/* HTML tags dropped from the toolbox */
+.wb-tag{overflow:hidden}
+.wb-tagbox{overflow:visible}
+.wb-tagbox>.wb-tag-text{display:block;padding:4px 6px}
+.wb-tag-h1,.wb-tag-h2,.wb-tag-h3,.wb-tag-h4,.wb-tag-h5,.wb-tag-h6{font-weight:600;line-height:1.2}
+.wb-tag-h1{font-size:24pt}.wb-tag-h2{font-size:18pt}.wb-tag-h3{font-size:14pt}.wb-tag-h4{font-size:12pt}.wb-tag-h5{font-size:10pt}.wb-tag-h6{font-size:9pt}
+.wb-tag-p,.wb-tag-address,.wb-tag-blockquote{line-height:1.45}
+.wb-tag-b,.wb-tag-strong{font-weight:700}.wb-tag-i,.wb-tag-em{font-style:italic}.wb-tag-u{text-decoration:underline}.wb-tag-small{font-size:80%}
+.wb-tag-mark{background:#fff59d;color:#000}.wb-tag-sub{vertical-align:baseline;font-size:75%;padding-top:.5em}.wb-tag-sup{vertical-align:baseline;font-size:75%}
+.wb-tag-code,.wb-tag-pre{font-family:Consolas,"Courier New",monospace}.wb-tag-pre{white-space:pre;overflow:auto;background:#f5f5f5;border:1px solid #ddd;padding:6px}
+.wb-tag-blockquote{border-left:4px solid #c8c8c8;padding:2px 10px;color:#3b3b3b}
+.wb-tag-a{color:#0067c0;text-decoration:underline;cursor:pointer}
+.wb-tag-hr{border:0;border-top:1px solid #a0a0a0;height:0!important}
+.wb-tag-ul,.wb-tag-ol{padding-left:22px;overflow:auto}.wb-tag-dl{overflow:auto}.wb-tag-dl dt{font-weight:600}.wb-tag-dl dd{margin:0 0 4px 16px}
+.wb-tag-table{border-collapse:collapse;display:table;overflow:visible;height:auto!important}.wb-tag-table th,.wb-tag-table td{border:1px solid #c8c8c8;padding:3px 6px;text-align:left}.wb-tag-table th{background:#f0f0f0}.wb-tag-table caption{text-align:left;font-weight:600;padding:2px 0}.wb-tag-table tfoot td{font-weight:700}
+.wb-tag-button{border:1px solid #adadad;background:#e1e1e1;cursor:pointer}
+.wb-tag-input,.wb-tag-textarea,.wb-tag-select{border:1px solid #7a7a7a;background:#fff;padding:2px 4px}
+.wb-tag-input[type=checkbox],.wb-tag-input[type=radio],.wb-tag-input[type=range],.wb-tag-input[type=color]{padding:0;border:0;background:none}
+.wb-tag-img{display:block}.wb-tag-figure{margin:0;display:flex;flex-direction:column}.wb-tag-figure img{flex:1;min-height:0;width:100%;object-fit:cover}.wb-tag-figure figcaption{padding:4px 2px;font-size:90%;color:#3b3b3b}
+.wb-fig-empty{flex:1;background:#f3f3f3;border:1px dashed #b4b4b4}
+.wb-tag-video,.wb-tag-iframe,.wb-tag-canvas{display:block;border:0;background:#000}.wb-tag-canvas{background:transparent}
+.wb-tag-fieldset{border:1px solid #c8c8c8;padding:0;margin:0;min-width:0}.wb-tag-fieldset>legend,.wb-legend{padding:0 4px;margin-left:8px;font-weight:600}
+.wb-legend{position:absolute;top:-8px;left:0;background:var(--wb-bg,#f0f0f0)}
+.wb-tag-details>summary{cursor:pointer;padding:4px 6px;font-weight:600}
+dialog.wb-tag{position:absolute;margin:0;padding:0;border:1px solid #6e6e6e;box-shadow:0 12px 32px rgba(0,0,0,.25);background:var(--wb-bg,#fff);color:inherit}
+.wb-client>dialog.wb-tag:modal,dialog.wb-tag:modal{position:fixed!important;left:50%!important;top:50%!important;transform:translate(-50%,-50%)}
+dialog.wb-tag::backdrop{background:rgba(0,0,0,.35)}
+.wb-dialog-design{border:1px solid #6e6e6e;box-shadow:0 6px 18px rgba(0,0,0,.2);background:#fff}
+.wb-iframe-design{background:repeating-linear-gradient(45deg,#f3f3f3 0 10px,#e9e9e9 10px 20px);border:1px solid #c8c8c8;display:flex;align-items:center;justify-content:center;font-size:8pt;color:#5f5f5f;text-align:center;padding:4px}
+.wb-hidden-design{border:1px dashed #b4b4b4;color:#5f5f5f;padding:4px 6px;font-size:8pt;background:rgba(255,255,255,.6)}
 /* Validation */
 .wb-invalid{border-color:#c42b1c!important;box-shadow:0 0 0 1px #c42b1c!important}
 .wb-chk.wb-invalid,.wb-rtb.wb-invalid{box-shadow:none!important}.wb-chk.wb-invalid span{color:#c42b1c}
@@ -233,6 +284,12 @@ textarea.wb-txt{resize:none}
 .wb-theme-dark .wb-invalid{border-color:#ff99a4!important;box-shadow:0 0 0 1px #ff99a4!important}
 .wb-theme-dark .wb-err,.wb-theme-dark .wb-chk.wb-invalid span{color:#ff99a4}
 .wb-theme-dark .wb-chart{border-color:#4d4d4d}
+.wb-theme-dark .wb-tag-table th{background:#2f2f2f}.wb-theme-dark .wb-tag-table th,.wb-theme-dark .wb-tag-table td{border-color:#4d4d4d}
+.wb-theme-dark .wb-tag-input,.wb-theme-dark .wb-tag-textarea,.wb-theme-dark .wb-tag-select{background:#2b2b2b;border-color:#5a5a5a;color:#f0f0f0;color-scheme:dark}
+.wb-theme-dark .wb-tag-button{background:#373737;border-color:#4d4d4d;color:#f0f0f0}
+.wb-theme-dark .wb-tag-pre{background:#252525;border-color:#444}.wb-theme-dark .wb-tag-blockquote{color:#cfcfcf;border-left-color:#5a5a5a}
+.wb-theme-dark .wb-tag-a{color:#6cb8ff}.wb-theme-dark .wb-tag-figure figcaption{color:#cfcfcf}
+.wb-theme-dark dialog.wb-tag,.wb-theme-dark .wb-dialog-design{background:#2b2b2b;color:#f0f0f0;border-color:#5a5a5a}
 @media (max-width:600px){
   .wb-page{padding:0;display:block;background:#f0f0f0}
   .wb-form{width:auto!important;border:0;box-shadow:none;font-size:16px}
@@ -240,7 +297,7 @@ textarea.wb-txt{resize:none}
   .wb-client{display:flex;flex-direction:column;gap:10px;padding:16px;height:auto!important;overflow:visible}
   .wb-client .wb-err,.wb-client>.wb-err{position:static!important;min-height:0!important;height:auto!important;margin-top:-8px;white-space:normal}
   .wb-grid.has-bar th{top:31px}
-  .wb-client>*,.wb-grp>[id],.wb-pnl>[id],.wb-tabpage>[id]{position:static!important;width:100%!important;height:auto!important;min-height:44px}
+  .wb-client>*,.wb-grp>[id],.wb-pnl>[id],.wb-tabpage>[id],.wb-tagbox>[id]{position:static!important;width:100%!important;height:auto!important;min-height:44px}
   .wb-lbl{min-height:0!important;white-space:normal;margin-bottom:-6px;font-weight:600}
   .wb-grp,.wb-pnl,.wb-tabs,.wb-tabpage{display:flex;flex-direction:column;gap:10px;min-height:0!important;box-shadow:none}
   .wb-grp{border-top:1px solid #c8c8c8;padding-top:6px}
@@ -360,14 +417,14 @@ textarea.wb-txt{resize:none}
     const prov = p.db && p.db.provider;
     const cdn = cdnFor(p, prov);
     return `<!DOCTYPE html>
-<html lang="en">
+<html lang="${langOf(f)}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(f.title || f.name)}</title>
-<link rel="stylesheet" href="${r}common.css">
+${headExtras(f)}<link rel="stylesheet" href="${r}common.css">
 <link rel="stylesheet" href="${esc(f.name)}.css">
-${cdn}<script src="${r}config/config.js"></script>
+${cdn}${headScripts(f)}<script src="${r}config/config.js"></script>
 <script src="${r}common.js" defer></script>
 <script src="${esc(f.name)}.js" defer></script>
 </head>
@@ -507,14 +564,14 @@ ${ready.join('\n')}
     php.push(f.phpCode || '');
     php.push('?>');
     const head = `<!DOCTYPE html>
-<html lang="en">
+<html lang="${langOf(f)}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(f.title || f.name)}</title>
-<link rel="stylesheet" href="${r}common.css">
+${headExtras(f)}<link rel="stylesheet" href="${r}common.css">
 <link rel="stylesheet" href="${esc(f.name)}.css">
-<script>window.WB_CONFIG = { provider: 'php', apiBase: '${r}api', ext: '.php', loginForm: '${auth(p).loginForm}' };</script>
+${headScripts(f)}<script>window.WB_CONFIG = { provider: 'php', apiBase: '${r}api', ext: '.php', loginForm: '${auth(p).loginForm}' };</script>
 <script src="${r}common.js" defer></script>
 <script src="${esc(f.name)}.js" defer></script>
 </head>
@@ -910,7 +967,7 @@ ${isPhpDb(p) ? 'PHP files need a PHP server (XAMPP or a PHP host). GitHub Pages 
       '\nwindow.WB_PREVIEW = true; window.WB_PREVIEW_USER = ' + JSON.stringify(opts.user || null) + '; window.WB_ARGS = ' + JSON.stringify(opts.args || null) + ';';
     const cdn = live ? cdnFor(p, prov) : '';
     const js = formJs(f).replace(/<\/script/gi, '<\\/script');
-    return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(f.title || f.name)}</title>
+    return `<!DOCTYPE html><html lang="${langOf(f)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(f.title || f.name)}</title>${headExtras(f)}${headScripts(f)}
 <style>${baseCss()}\n${p.commonCss || ''}\n${formCss(f)}</style>
 ${cdn}<script>${cfg}<\/script>
 <script>window.WBChartSvg = ${C.chartSvg.toString()};\n${reportsJs(p).replace(/<\/script/gi, '<\\/script')}${'(' + WBRuntime.toString() + ')();'}\n${(p.commonJs || '').replace(/<\/script/gi, '<\\/script')}<\/script>

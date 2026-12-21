@@ -349,3 +349,14 @@ html[data-theme="dark"] .dash-nav a:hover,html[data-theme="dark"] .dash-nav butt
 html[data-theme="dark"] .chip.blue{color:var(--accent-ink)}
 html[data-theme="dark"] .tool svg{opacity:.9}
 .ed-stage.wb-theme-dark .wb-client.grid-on{background-image:radial-gradient(#4b4b4b 1px,transparent 1px)}
+/* ===== Toolbox: search and folding groups ===== */
+.tool-find{position:sticky;top:0;z-index:2;background:var(--panel);padding:6px 6px 4px}
+.tool-find input{width:100%;box-sizing:border-box;min-height:32px;border:1px solid var(--line2);border-radius:4px;padding:4px 8px;background:var(--panel);color:var(--ink);font:inherit;font-size:13px}
+.tool-sec>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:6px;padding:4px 0;border-radius:4px}
+.tool-sec>summary::-webkit-details-marker{display:none}
+.tool-sec>summary::before{content:"";width:0;height:0;border-left:5px solid currentColor;border-top:4px solid transparent;border-bottom:4px solid transparent;transition:transform .12s}
+.tool-sec[open]>summary::before{transform:rotate(90deg)}
+.tool-sec>summary:hover{color:var(--ink)}
+.tool-group .n{margin-left:auto;font-size:11px;color:var(--muted)}
+.tag-tool span{font-family:Consolas,"Courier New",monospace;font-size:12.5px}
+.props .r.flash,.r.flash{background:var(--accent-bg);transition:background .6s}
