@@ -38,7 +38,8 @@
     const add = (t, col, kind) => {
       if (!IDENT.test(t) || (col && !IDENT.test(col))) return;
       out[t] = out[t] || { columns: {}, forms: [] };
-      if (col && col !== 'id' && !out[t].columns[col]) out[t].columns[col] = kind;
+      /* first type wins, but a real type (file, number, date…) replaces a plain text guess from a grid column */
+      if (col && col !== 'id' && (!out[t].columns[col] || (out[t].columns[col] === 'text' && kind && kind !== 'text'))) out[t].columns[col] = kind;
     };
     p.forms.forEach((f) => f.controls.forEach((c) => {
       const df = (c.props.dataField || '').trim();
@@ -49,7 +50,7 @@
         (c.props.columns || []).forEach((col) => add(t, String(col).trim(), 'text'));
       } else if (df.indexOf('.') > 0) {
         const parts = df.split('.');
-        const kind = c.type === 'CheckBox' ? 'bool' : c.type === 'NumericUpDown' ? 'number' : c.type === 'DateTimePicker' ? 'date' : c.type === 'TextBox' && c.props.multiline ? 'longtext' : 'text';
+        const kind = c.type === 'CheckBox' ? 'bool' : c.type === 'NumericUpDown' ? 'number' : c.type === 'DateTimePicker' ? 'date' : c.type === 'FileUpload' ? 'file' : c.type === 'TextBox' && c.props.multiline ? 'longtext' : 'text';
         add(parts[0], parts[1], kind);
       }
       if (out[df.split('.')[0]] && out[df.split('.')[0]].forms.indexOf(f.name) < 0) out[df.split('.')[0]].forms.push(f.name);
@@ -171,6 +172,13 @@ textarea.wb-txt{resize:none}
 .wb-fill .wb-titlebar i{display:none}
 .wb-fill .wb-client{flex:1;height:auto!important}
 /* HTML tags dropped from the toolbox */
+/* Upload control */
+.wb-upl{display:flex;align-items:center;gap:8px;overflow:hidden}
+.wb-upl-btn{position:relative;height:100%;min-height:24px;display:inline-flex;align-items:center;gap:6px;padding:0 12px;flex:none;box-sizing:border-box;cursor:pointer;white-space:nowrap}
+.wb-upl-input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.wb-upl-btn:focus-within{outline:2px solid #0078d7;outline-offset:1px}
+.wb-upl-thumb{height:100%;max-height:100%;width:auto;max-width:30%;object-fit:cover;border-radius:3px;flex:none}
+.wb-upl-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.75}
 .wb-tag{overflow:hidden}
 .wb-tagbox{overflow:visible}
 .wb-tagbox>.wb-tag-text{display:block;padding:4px 6px}
@@ -872,7 +880,7 @@ try {
 `;
   }
 
-  function mysqlType(kind) { return kind === 'bool' ? 'TINYINT(1) NOT NULL DEFAULT 0' : kind === 'number' ? 'DECIMAL(12,2) NULL' : kind === 'date' ? 'DATE NULL' : kind === 'longtext' ? 'TEXT NULL' : 'VARCHAR(255) NULL'; }
+  function mysqlType(kind) { return kind === 'file' ? 'MEDIUMTEXT NULL' : kind === 'bool' ? 'TINYINT(1) NOT NULL DEFAULT 0' : kind === 'number' ? 'DECIMAL(12,2) NULL' : kind === 'date' ? 'DATE NULL' : kind === 'longtext' ? 'TEXT NULL' : 'VARCHAR(255) NULL'; }
   function pgType(kind) { return kind === 'bool' ? 'boolean not null default false' : kind === 'number' ? 'numeric' : kind === 'date' ? 'date' : 'text'; }
 
   function schemaMysql(p) {

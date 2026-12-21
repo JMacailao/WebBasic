@@ -14,6 +14,7 @@
     ComboBox: '<rect x="3" y="7" width="18" height="10"/><path d="M14 7v10M16 11l1.5 2 1.5-2"/>',
     ListBox: '<rect x="4" y="4" width="16" height="16"/><path d="M7 8h10M7 12h10M7 16h6"/>',
     DateTimePicker: '<rect x="4" y="5" width="16" height="15" rx="1"/><path d="M4 10h16M8 3v4M16 3v4"/>',
+    FileUpload: '<path d="M12 15V4M7.5 8.5L12 4l4.5 4.5"/><path d="M4 14v5h16v-5"/>',
     NumericUpDown: '<rect x="3" y="7" width="18" height="10"/><path d="M16 10l1.5-1.5L19 10M16 14l1.5 1.5L19 14"/>',
     LinkLabel: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
     PictureBox: '<rect x="4" y="4" width="16" height="16" rx="2"/><circle cx="9" cy="9" r="1.5"/><path d="M4 16l5-5 4 4 3-3 4 4"/>',
