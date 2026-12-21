@@ -442,7 +442,7 @@
     p.extraTables = Object.assign({}, p.extraTables || {}, t.tables || {});
     p.reports = (p.reports || []).concat((t.reports || []).map(Store.normalizeReport));
     p.auth = Object.assign({}, p.auth, { loginForm: 'LoginForm' });
-    if (!p.theme || p.theme === 'classic') p.theme = 'win11';
+    if (!p.theme || p.theme === 'classic') p.theme = 'modern';
     Store.log('Added the ' + T.list.find((x) => x.key === key).name + ' template');
     return true;
   };

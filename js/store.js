@@ -62,7 +62,7 @@
       out.plainPages = true;
     }
     out.auth = Object.assign({ loginForm: 'LoginForm', allowSignUp: false, protectApi: true }, p.auth || {});
-    out.theme = ['classic', 'win11', 'dark'].indexOf(p.theme) >= 0 ? p.theme : 'classic';
+    out.theme = ['classic', 'win11', 'dark', 'modern'].indexOf(p.theme) >= 0 ? p.theme : 'classic';
     out.siteLook = p.siteLook !== false;
     out.startPage = typeof p.startPage === 'string' ? p.startPage : '';
     out.pageScroll = p.pageScroll === true;

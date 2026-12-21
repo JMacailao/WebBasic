@@ -424,6 +424,67 @@ dialog.wb-tag::backdrop{background:rgba(0,0,0,.35)}
 .wb-theme-win11.wb-site{--s-soft:#f3f6f9;--s-acc:#005fb8}
 @media (max-width:600px){.wb-site-bar{padding:0 16px;gap:12px}.wb-site-main,.wb-site.wb-fill .wb-site-main{padding:20px 16px 32px}.wb-site-hero{padding:40px 16px 28px}.wb-site-cards{padding:0 16px 40px}}
 @media print{.wb-site-head{display:none!important}}
+/* ===== Modern theme: white cards, rounded corners, soft shadows, blue buttons ===== */
+.wb-theme-modern.wb-page,.wb-theme-modern .wb-page{background:#f1f5f9}
+.wb-theme-modern .wb-form{background:#fff;color:#0f172a;border:1px solid #e2e8f0;border-radius:14px;box-shadow:0 1px 2px rgba(15,23,42,.04),0 12px 32px rgba(15,23,42,.08);font:13px/1.4 Inter,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;--wb-bg:#fff}
+.wb-theme-modern .wb-form.no-frame{border:0;box-shadow:none}
+.wb-theme-modern .wb-titlebar{background:#fff;border-bottom:1px solid #eef2f6;border-radius:14px 14px 0 0;height:40px;padding-left:16px;font-weight:600}
+.wb-theme-modern .wb-client{border-radius:0 0 14px 14px}
+.wb-theme-modern .wb-form.no-frame .wb-client{border-radius:14px}
+.wb-theme-modern .wb-btn{background:#2563eb;color:#fff;border:0;border-radius:8px;padding:0 14px;font-weight:600;box-shadow:0 1px 2px rgba(15,23,42,.14);transition:background-color .15s,box-shadow .15s,transform .05s}
+.wb-theme-modern .wb-btn:hover{background:#1d4ed8;border:0;box-shadow:0 4px 12px rgba(37,99,235,.28)}
+.wb-theme-modern .wb-btn:active{background:#1e40af;transform:translateY(1px)}
+.wb-theme-modern .wb-btn:focus-visible{outline:2px solid #93c5fd;outline-offset:2px;box-shadow:none}
+.wb-theme-modern .wb-txt,.wb-theme-modern .wb-cbo,.wb-theme-modern .wb-lst,.wb-theme-modern .wb-date,.wb-theme-modern .wb-num,.wb-theme-modern .wb-rtb{background:#fff;color:#0f172a;border:1px solid #cbd5e1;border-radius:8px;transition:border-color .15s,box-shadow .15s}
+.wb-theme-modern .wb-txt,.wb-theme-modern .wb-date,.wb-theme-modern .wb-num{padding:0 10px}
+.wb-theme-modern textarea.wb-txt{padding:8px 10px}
+.wb-theme-modern .wb-cbo{padding:0 6px}
+.wb-theme-modern .wb-lst{padding:4px}
+.wb-theme-modern .wb-txt:hover,.wb-theme-modern .wb-cbo:hover,.wb-theme-modern .wb-date:hover,.wb-theme-modern .wb-num:hover{border-color:#94a3b8}
+.wb-theme-modern .wb-txt:focus,.wb-theme-modern .wb-cbo:focus,.wb-theme-modern .wb-lst:focus,.wb-theme-modern .wb-date:focus,.wb-theme-modern .wb-num:focus{border-color:#2563eb;box-shadow:0 0 0 3px rgba(37,99,235,.18)}
+.wb-theme-modern .wb-txt::placeholder{color:#94a3b8}
+.wb-theme-modern .wb-lbl{color:#334155}
+.wb-theme-modern .wb-chk input,.wb-theme-modern .wb-rdo input{accent-color:#2563eb;width:16px;height:16px}
+.wb-theme-modern .wb-link{color:#2563eb}
+.wb-theme-modern .wb-prog{accent-color:#2563eb}
+.wb-theme-modern .wb-pic-empty{border:1px dashed #cbd5e1;border-radius:10px;background:#f8fafc;color:#94a3b8}
+.wb-theme-modern .wb-grid{background:#fff;border:1px solid #e2e8f0;border-radius:10px}
+.wb-theme-modern .wb-grid th{background:#f8fafc;border:0;border-bottom:1px solid #e2e8f0;color:#475569;font-weight:600;padding:8px 12px}
+.wb-theme-modern .wb-grid td{border:0;border-bottom:1px solid #f1f5f9;padding:8px 12px}
+.wb-theme-modern .wb-grid tbody tr:hover td{background:#f8fafc}
+.wb-theme-modern .wb-grid tr.wb-sel td{background:#eff6ff}
+.wb-theme-modern .wb-grid-bar{background:#fff;border-bottom-color:#eef2f6;padding:6px 8px}
+.wb-theme-modern .wb-grid-bar button{background:#fff;border:1px solid #e2e8f0;border-radius:6px;color:#0f172a}
+.wb-theme-modern .wb-grid-pager{background:#fff;border-top-color:#eef2f6;padding:6px 8px}
+.wb-theme-modern .wb-grid-pager button,.wb-theme-modern .wb-grid-find{background:#fff;border:1px solid #e2e8f0;border-radius:6px;color:#0f172a}
+.wb-theme-modern .wb-grid-bar .wb-grid-find{height:28px;padding:0 10px}
+.wb-theme-modern .wb-grid-pager button[aria-current]{background:#2563eb;border-color:#2563eb;color:#fff}
+.wb-theme-modern .wb-cellbtn{background:#f1f5f9;border:1px solid #e2e8f0;border-radius:6px;color:#0f172a}
+.wb-theme-modern .wb-cellbtn:hover{background:#e2e8f0}
+.wb-theme-modern .wb-cellbtn.wb-danger{color:#dc2626}
+.wb-theme-modern .wb-grp::before{border-color:#e2e8f0;border-radius:12px}
+.wb-theme-modern .wb-grp-title{color:#475569;font-weight:600}
+.wb-theme-modern .wb-pnl{box-shadow:inset 0 0 0 1px #e2e8f0;border-radius:12px}
+.wb-theme-modern .wb-pnl.no-border{box-shadow:none}
+.wb-theme-modern .wb-tabhead button{border:0;background:transparent;color:#64748b;border-radius:6px 6px 0 0;font-weight:500}
+.wb-theme-modern .wb-tabhead button:hover{color:#0f172a;background:#f8fafc}
+.wb-theme-modern .wb-tabhead button[aria-selected="true"]{color:#0f172a;background:transparent;box-shadow:inset 0 -2px 0 #2563eb}
+.wb-theme-modern .wb-tabpage{box-shadow:inset 0 0 0 1px #e2e8f0;background:#fff;border-radius:0 12px 12px 12px}
+.wb-theme-modern .wb-menu{background:#fff;border-bottom:1px solid #eef2f6}
+.wb-theme-modern .wb-menu-top{border-radius:6px;margin:2px 0}
+.wb-theme-modern .wb-menu-drop{border-radius:10px;border-color:#e2e8f0;padding:4px;box-shadow:0 12px 32px rgba(15,23,42,.12)}
+.wb-theme-modern .wb-menu-drop button{border-radius:6px}
+.wb-theme-modern .wb-status{background:#f8fafc;border-top:1px solid #eef2f6;color:#64748b}
+.wb-theme-modern .wb-chart{border-color:#e2e8f0;border-radius:12px}
+.wb-theme-modern .wb-mb{border:1px solid #e2e8f0;border-radius:14px;overflow:hidden;box-shadow:0 24px 48px rgba(15,23,42,.18);font:14px Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#0f172a}
+.wb-theme-modern .wb-mb-title{font-weight:600;border-bottom-color:#eef2f6}
+.wb-theme-modern .wb-mb-buttons{background:#f8fafc}
+.wb-theme-modern .wb-msg{background:#ecfdf5;border-color:#a7f3d0;color:#065f46;border-radius:8px}
+.wb-theme-modern .wb-tag-table th{background:#f8fafc}.wb-theme-modern .wb-tag-table th,.wb-theme-modern .wb-tag-table td{border-color:#e2e8f0}
+.wb-theme-modern .wb-tag-input,.wb-theme-modern .wb-tag-textarea,.wb-theme-modern .wb-tag-select{border:1px solid #cbd5e1;border-radius:8px}
+.wb-theme-modern .wb-tag-button{background:#2563eb;color:#fff;border:0;border-radius:8px;font-weight:600}
+.wb-theme-modern .wb-client .wb-popup.wb-popup,.wb-theme-modern .wb-pagepop-box{border-radius:14px}
+.wb-theme-modern.wb-site{--s-bg:#fff;--s-soft:#f8fafc;--s-fg:#0f172a;--s-mute:#64748b;--s-line:#e2e8f0;--s-acc:#2563eb;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
 /* Hidden when the page opens (Visible off); .visible = true shows it again */
 .wb-hide,.wb-client .wb-hide.wb-hide{display:none!important}
 /* Pop-up panels: in the middle of the screen, the page dimmed behind */
