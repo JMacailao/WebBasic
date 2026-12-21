@@ -955,6 +955,9 @@ function WBRuntime() {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run); else setTimeout(run, 0);
   }
 
+  /* Pages that do not scroll: when zoomed in and the page no longer fits the window, let it scroll */
+  (function(){function fit(){var b=document.body;if(!b||!b.classList.contains('wb-noscroll'))return;b.classList.remove('wb-overflow');if(b.scrollHeight>b.clientHeight+1||b.scrollWidth>b.clientWidth+1)b.classList.add('wb-overflow');}addEventListener('resize',fit);addEventListener('load',fit);if(document.readyState!=='loading')fit();else document.addEventListener('DOMContentLoaded',fit);})();
+
   window.WB = { version: '1.2', form: makeForm, open: openForm, wrap: wrap, wire: wire, ready: ready, report: report, MessageBox: MessageBox, data: data, api: api, auth: auth, Report: Report, download: download, printHtml: printHtml };
   window.Report = Report;
   window.MessageBox = MessageBox;
