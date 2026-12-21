@@ -131,6 +131,19 @@
 
   /* ---------------- top bar ---------------- */
   Ed.renderTop = () => renderTop();
+
+  /* Delete a form from inside the editor, then open another one (or the dashboard when none is left) */
+  Ed.deleteForm = async function (id) {
+    const p = Store.project;
+    const f = p.forms.find((x) => x.id === id);
+    if (!f) return;
+    if (!(await U.confirm('Delete form', 'Delete ' + f.name + ' and its files? If the project is on GitHub, the files are removed on the next push.', 'Delete', true))) return;
+    p.forms = p.forms.filter((x) => x.id !== id);
+    Store.log('Deleted form ' + f.name);
+    await Store.saveNow();
+    U.toast('Deleted ' + f.name + '.', 'ok');
+    if (p.forms.length) App.go('#editor/' + p.forms[0].id); else App.go('#dashboard');
+  };
   function renderTop() {
     const p = Store.project, f = Ed.form;
     const top = Ed.el.top;
@@ -140,7 +153,7 @@
       <button type="button" class="btn ghost ed-only-small" data-act="toggle-left" aria-label="Show toolbox">Tools</button>
       <div class="crumb">
         <label class="sr" for="formPick">Form</label>
-        <select id="formPick">${p.forms.map((x) => '<option value="' + x.id + '"' + (x.id === f.id ? ' selected' : '') + '>' + U.esc(x.name) + '</option>').join('')}<option value="__new">+ New form…</option></select>
+        <select id="formPick">${p.forms.map((x) => '<option value="' + x.id + '"' + (x.id === f.id ? ' selected' : '') + '>' + U.esc(x.name) + '</option>').join('')}<option value="__new">+ New form…</option><option value="__del">Delete this form…</option></select>
       </div>
       <button type="button" class="btn" data-act="undo" ${Store.canUndo(f) ? '' : 'disabled'} title="Undo (Ctrl+Z)">Undo <kbd class="wide">Ctrl+Z</kbd></button>
       <button type="button" class="btn" data-act="redo" ${Store.canRedo(f) ? '' : 'disabled'} title="Redo (Ctrl+Y)">Redo <kbd class="wide">Ctrl+Y</kbd></button>
@@ -154,6 +167,7 @@
       <button type="button" class="btn ghost ed-only-small" data-act="toggle-right" aria-label="Show properties">Props</button>`;
     $('#formPick', top).onchange = (e) => {
       if (e.target.value === '__new') { e.target.value = f.id; Ed.newForm(); return; }
+      if (e.target.value === '__del') { e.target.value = f.id; Ed.deleteForm(f.id); return; }
       Ed.openForm(e.target.value);
     };
     top.onclick = (e) => {
