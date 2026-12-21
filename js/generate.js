@@ -14,7 +14,8 @@
   function authOn(p) { return !!(p.forms && p.forms.some((f) => f.requireSignIn)); }
   function auth(p) { return Object.assign({ loginForm: 'LoginForm', allowSignUp: false, protectApi: true }, p.auth || {}); }
   function themeClass(p) { return p && p.theme && p.theme !== 'classic' ? 'wb-theme-' + p.theme : ''; }
-  function bodyClass(f, p) { const t = themeClass(p); return 'wb-page' + (f.fillWindow ? ' wb-fill' : '') + (t ? ' ' + t : ''); }
+  function siteOn(p) { return !!p && p.siteLook !== false; }
+  function bodyClass(f, p) { const t = themeClass(p); return 'wb-page' + (siteOn(p) ? ' wb-site' : '') + (f.fillWindow ? ' wb-fill' : '') + (t ? ' ' + t : ''); }
   function formClass(f) { return 'wb-form' + (f.showTitleBar === false ? ' no-frame' : '') + (f.requireSignIn ? ' wb-locked' : ''); }
   function cdnFor(p, prov) {
     if (prov === 'supabase') return CDN.supabase + '\n';
@@ -314,6 +315,43 @@ dialog.wb-tag::backdrop{background:rgba(0,0,0,.35)}
   .wb-txt,.wb-cbo,.wb-lst,.wb-date,.wb-num{font-size:16px}
   .wb-msg{position:static}
 }
+
+/* ===== Website look: a header with a menu, plain pages, a footer ===== */
+.wb-site{--s-bg:#fff;--s-soft:#f6f7f9;--s-fg:#1b1b1b;--s-mute:#5f6368;--s-line:#e6e8eb;--s-acc:#0067c0;padding:0;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;background:var(--s-bg);color:var(--s-fg);font:16px/1.5 "Segoe UI",system-ui,-apple-system,sans-serif}
+.wb-page.wb-site,.wb-page.wb-site.wb-fill{background:var(--s-bg)}
+.wb-site-head{position:sticky;top:0;z-index:100;background:var(--s-bg);border-bottom:1px solid var(--s-line)}
+.wb-site-bar{box-sizing:border-box;max-width:1248px;margin:0 auto;padding:0 24px;min-height:60px;display:flex;align-items:center;gap:24px}
+.wb-site-brand{font-weight:700;font-size:19px;color:var(--s-fg);text-decoration:none;white-space:nowrap}
+.wb-site-nav{display:flex;gap:4px;margin-left:auto;overflow-x:auto;scrollbar-width:none}
+.wb-site-nav a{padding:8px 12px;border-radius:6px;color:var(--s-mute);text-decoration:none;white-space:nowrap;font-size:15px}
+.wb-site-nav a:hover{color:var(--s-fg);background:var(--s-soft)}
+.wb-site-nav a[aria-current="page"]{color:var(--s-acc);font-weight:600}
+.wb-site-nav .wb-site-signin{border:1px solid var(--s-line);margin-left:8px}
+.wb-site-main{flex:1;width:100%;box-sizing:border-box;max-width:1248px;margin:0 auto;padding:32px 24px 48px;display:flex;flex-direction:column;align-items:center}
+.wb-site-title{align-self:stretch;margin:0 0 20px;font-size:28px;line-height:1.2;font-weight:700}
+.wb-site .wb-form{background:transparent;color:inherit;border:0;box-shadow:none;border-radius:0;max-width:100%;--wb-bg:var(--s-bg)}
+.wb-site .wb-titlebar{display:none}
+.wb-site .wb-client{border-radius:0}
+.wb-site .wb-post{display:contents}
+.wb-site.wb-fill{background:var(--s-bg)}
+.wb-site.wb-fill .wb-site-main{max-width:none;align-items:stretch;padding-left:max(24px,calc((100% - 1200px) / 2));padding-right:max(24px,calc((100% - 1200px) / 2))}
+.wb-site.wb-fill .wb-form{min-height:0;align-self:stretch}
+.wb-home .wb-site-main,.wb-home.wb-site .wb-site-main{max-width:none;padding:0;align-items:stretch}
+.wb-site-foot{border-top:1px solid var(--s-line);padding:20px 24px;text-align:center;color:var(--s-mute);font-size:14px}
+.wb-site-hero{max-width:1248px;width:100%;box-sizing:border-box;margin:0 auto;padding:72px 24px 40px}
+.wb-site-hero-title{font-weight:700;margin:0 0 12px;font-size:clamp(32px,5vw,52px);line-height:1.1;letter-spacing:-.02em}
+.wb-site-hero-text{margin:0 0 28px;font-size:19px;color:var(--s-mute);max-width:620px}
+.wb-site-cta{display:inline-block;padding:12px 22px;border-radius:8px;background:var(--s-acc);color:#fff;text-decoration:none;font-weight:600}
+.wb-site-cta:hover{filter:brightness(1.1)}
+.wb-site-cards{max-width:1248px;width:100%;box-sizing:border-box;margin:0 auto;padding:0 24px 64px;display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));flex:1;align-content:start}
+.wb-site-card{display:flex;flex-direction:column;gap:6px;padding:20px;border:1px solid var(--s-line);border-radius:10px;background:var(--s-bg);color:var(--s-fg);text-decoration:none;transition:border-color .15s,box-shadow .15s}
+.wb-site-card:hover{border-color:var(--s-acc);box-shadow:0 4px 16px rgba(0,0,0,.06)}
+.wb-site-card b{font-size:17px}.wb-site-card span{color:var(--s-mute);font-size:14px}
+.wb-site-card i{margin-top:auto;padding-top:8px;font-style:normal;color:var(--s-acc);font-size:14px;font-weight:600}
+.wb-theme-dark.wb-site{--s-bg:#181818;--s-soft:#262626;--s-fg:#f0f0f0;--s-mute:#a8a8a8;--s-line:#333;--s-acc:#4ca0e0}
+.wb-theme-win11.wb-site{--s-soft:#f3f6f9;--s-acc:#005fb8}
+@media (max-width:600px){.wb-site-bar{padding:0 16px;gap:12px}.wb-site-main,.wb-site.wb-fill .wb-site-main{padding:20px 16px 32px}.wb-site-hero{padding:40px 16px 28px}.wb-site-cards{padding:0 16px 40px}}
+@media print{.wb-site-head,.wb-site-foot{display:none!important}}
 `;
   }
 
@@ -401,7 +439,8 @@ dialog.wb-tag::backdrop{background:rgba(0,0,0,.35)}
     return level(null, null, '    ');
   }
 
-  function titleBar(f) {
+  function titleBar(f, p) {
+    if (siteOn(p)) return f.showTitleBar === false ? '' : '  <div class="wb-site-title">' + esc(f.title || f.name) + '</div>\n';
     return f.showTitleBar === false ? '' : '  <div class="wb-titlebar"><span>' + esc(f.title || f.name) + '</span><i aria-hidden="true">&#8211;</i><i aria-hidden="true">&#9633;</i><i aria-hidden="true">&#10005;</i></div>\n';
   }
 
@@ -409,6 +448,21 @@ dialog.wb-tag::backdrop{background:rgba(0,0,0,.35)}
     const m = {};
     (p.images || []).forEach((img) => { m[img.name] = prefix == null ? img.dataUrl : prefix + 'images/' + img.name; });
     return m;
+  }
+
+  /* ---------- website look: a header with a menu of every page, and a footer ---------- */
+  function menuForms(p) { const login = auth(p).loginForm; return p.forms.filter((f) => f.name !== login); }
+  function siteHead(p, f, r, ext, home) {
+    if (!siteOn(p)) return '';
+    const fdir = home ? folder(p) : '';
+    const login = auth(p).loginForm;
+    const links = menuForms(p).map((x) => '<a href="' + esc(fdir + x.name + ext) + '"' + (f && x.name === f.name ? ' aria-current="page"' : '') + '>' + esc(x.title || x.name) + '</a>').join('');
+    const signIn = authOn(p) && p.forms.some((x) => x.name === login) ? '<a class="wb-site-signin" href="' + esc(fdir + login + ext) + '"' + (f && f.name === login ? ' aria-current="page"' : '') + '>Sign in</a>' : '';
+    return '<div class="wb-site-head"><div class="wb-site-bar"><a class="wb-site-brand" href="' + r + 'index.html">' + esc(p.name) + '</a><div class="wb-site-nav" role="navigation" aria-label="Pages">' + links + signIn + '</div></div></div>\n<div class="wb-site-main">\n';
+  }
+  function siteFoot(p) {
+    if (!siteOn(p)) return '';
+    return '</div>\n<div class="wb-site-foot">&copy; ' + new Date().getFullYear() + ' ' + esc(p.name) + '</div>\n';
   }
 
   /* ---------- per-form HTML (JS + API mode) ---------- */
@@ -429,15 +483,15 @@ ${cdn}${headScripts(f)}<script src="${r}config/config.js"></script>
 <script src="${esc(f.name)}.js" defer></script>
 </head>
 <body class="${bodyClass(f, p)}">
-<!-- ===== YOUR HTML (top): kept exactly as you write it ===== -->
+${siteHead(p, f, r, '.html')}<!-- ===== YOUR HTML (top): kept exactly as you write it ===== -->
 ${f.customHtml || ''}
 <!-- ===== GENERATED: rewritten by WebBasic on every save ===== -->
 <div id="${esc(f.name)}" class="${formClass(f)}">
-${titleBar(f)}  <div class="wb-client">
+${titleBar(f, p)}  <div class="wb-client">
 ${bodyControls(f, p, { images: imageMap(p, r) })}
   </div>
 </div>
-</body>
+${siteFoot(p)}</body>
 </html>
 `;
   }
@@ -576,17 +630,19 @@ ${headScripts(f)}<script>window.WB_CONFIG = { provider: 'php', apiBase: '${r}api
 <script src="${esc(f.name)}.js" defer></script>
 </head>
 <body class="${bodyClass(f, p)}">
-<!-- ===== YOUR HTML (top) ===== -->
+${siteHead(p, f, r, '.php')}<!-- ===== YOUR HTML (top) ===== -->
 ${f.customHtml || ''}
-<form id="${esc(f.name)}" class="${formClass(f)}" method="post" action="">
+<div id="${esc(f.name)}" class="${formClass(f)}">
+<form class="wb-post" method="post" action="">
   <input type="hidden" name="csrf" value="<?= h($_SESSION['csrf']) ?>">
   <input type="hidden" name="id" value="<?= h($row['id'] ?? '') ?>">
-${titleBar(f)}  <div class="wb-client">
+${titleBar(f, p)}  <div class="wb-client">
 ${bodyControls(f, p, { images: imageMap(p, r), ctlOpts: { native: true }, gridPhp })}
 <?php if ($msg): ?>    <div class="wb-msg" role="status"><?= h($msg) ?></div>
 <?php endif; ?>  </div>
 </form>
-</body>
+</div>
+${siteFoot(p)}</body>
 </html>
 `;
     return php.join('\n') + '\n' + head;
@@ -823,6 +879,34 @@ Options -Indexes
 
   function projectIndex(p) {
     const ext = nativeMode(p) ? '.php' : '.html';
+    const pwa = p.pwa ? '<link rel="manifest" href="manifest.webmanifest">\n<meta name="theme-color" content="#0067c0">\n' : '';
+    const sw = p.pwa ? "<script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');</script>\n" : '';
+    if (siteOn(p)) {
+      const t = themeClass(p);
+      const list = menuForms(p);
+      const desc = (f) => esc(String(f.metaDescription || '').replace(/\s+/g, ' ').trim());
+      const cards = list.map((f) => '    <a class="wb-site-card" href="' + esc(folder(p) + f.name + ext) + '"><b>' + esc(f.title || f.name) + '</b>' + (f.metaDescription ? '<span>' + desc(f) + '</span>' : '') + '<i aria-hidden="true">Open &rarr;</i></a>').join('\n');
+      const first = list[0];
+      return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(p.name)}</title>
+${pwa}<link rel="stylesheet" href="common.css">
+</head>
+<body class="wb-page wb-site wb-home${t ? ' ' + t : ''}">
+${siteHead(p, null, '', ext, true)}<div class="wb-site-hero">
+  <div class="wb-site-hero-title">${esc(p.name)}</div>
+  <div class="wb-site-hero-text">Welcome! Pick a page below to get started.</div>
+${first ? '  <a class="wb-site-cta" href="' + esc(folder(p) + first.name + ext) + '">' + esc(first.title || first.name) + ' &rarr;</a>\n' : ''}</div>
+<div class="wb-site-cards">
+${cards}
+</div>
+${siteFoot(p)}${sw}</body>
+</html>
+`;
+    }
     const list = p.forms.map((f) => '    <li><a href="' + esc(folder(p) + f.name + ext) + '">' + esc(f.title || f.name) + '</a></li>').join('\n');
     return `<!DOCTYPE html>
 <html lang="en">
@@ -830,7 +914,7 @@ Options -Indexes
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(p.name)}</title>
-${p.pwa ? '<link rel="manifest" href="manifest.webmanifest">\n<meta name="theme-color" content="#0067c0">\n' : ''}<style>
+${pwa}<style>
 body{margin:0;font:16px/1.5 "Segoe UI",system-ui,sans-serif;background:#f3f3f3;color:#1b1b1b}
 main{max-width:720px;margin:0 auto;padding:40px 20px}
 h1{font-size:32px;margin:0 0 8px}
@@ -848,7 +932,7 @@ p{color:#5f5f5f}
 ${list}
   </ul>
 </main>
-${p.pwa ? "<script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');</script>\n" : ''}</body>
+${sw}</body>
 </html>
 `;
   }
@@ -972,13 +1056,13 @@ ${isPhpDb(p) ? 'PHP files need a PHP server (XAMPP or a PHP host). GitHub Pages 
 ${cdn}<script>${cfg}<\/script>
 <script>window.WBChartSvg = ${C.chartSvg.toString()};\n${reportsJs(p).replace(/<\/script/gi, '<\\/script')}${'(' + WBRuntime.toString() + ')();'}\n${(p.commonJs || '').replace(/<\/script/gi, '<\\/script')}<\/script>
 </head><body class="${bodyClass(f, p)}">
-${f.customHtml || ''}
+${siteHead(p, f, '', '.html')}${f.customHtml || ''}
 <div id="${esc(f.name)}" class="${formClass(f)}">
-${titleBar(f)}  <div class="wb-client">
+${titleBar(f, p)}  <div class="wb-client">
 ${bodyControls(f, p, { images: imageMap(p, null) })}
   </div>
 </div>
-<script>${js}<\/script>
+${siteFoot(p)}${siteOn(p) ? '<script>document.addEventListener("click",function(e){var a=e.target.closest(".wb-site-head a");if(!a)return;e.preventDefault();var m=(a.getAttribute("href")||"").match(/([A-Za-z_][A-Za-z0-9_]*)\\.html$/);if(m&&m[1]!=="index"&&window.WB)WB.open(m[1]);});<\/script>\n' : ''}<script>${js}<\/script>
 </body></html>`;
   }
 

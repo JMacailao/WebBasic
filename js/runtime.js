@@ -854,9 +854,10 @@ function WBRuntime() {
       });
     });
     /* Native PHP pages: check the fields before the form is sent (Delete, New and Cancel buttons skip the check) */
-    if (el.tagName === 'FORM') {
-      el.setAttribute('novalidate', '');
-      el.addEventListener('submit', function (e) {
+    var postEl = el.tagName === 'FORM' ? el : el.querySelector('form.wb-post');
+    if (postEl) {
+      postEl.setAttribute('novalidate', '');
+      postEl.addEventListener('submit', function (e) {
         var sb = e.submitter;
         if (sb && (sb.hasAttribute('formnovalidate') || /delete|remove|cancel|new|clear|search|logout/i.test((sb.name || '') + ' ' + (sb.id || '')))) return;
         if (!f.validate()) e.preventDefault();
