@@ -507,7 +507,8 @@ dialog.wb-tag::backdrop{background:rgba(0,0,0,.35)}
   function isStart(p, f) { const s = startForm(p); return !!(s && f && s.id === f.id); }
   function siteHead(p, f, r, ext, home) {
     if (!siteOn(p)) return '';
-    if (isStart(p, f) || p.siteMenu === false) return '<div class="wb-site-main wb-site-start">\n';
+    /* No menu bar unless Settings > Show a menu bar is on (and never on the start page, Preview or Run) */
+    if (p.menuBar !== true || isStart(p, f) || p.siteMenu === false) return '<div class="wb-site-main wb-site-start">\n';
     const fdir = home ? folder(p) : '';
     const login = auth(p).loginForm;
     const links = menuForms(p).map((x) => '<a href="' + esc(fdir + x.name + ext) + '"' + (f && x.name === f.name ? ' aria-current="page"' : '') + '>' + esc(x.title || x.name) + '</a>').join('');

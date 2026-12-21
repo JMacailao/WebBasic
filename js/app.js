@@ -203,7 +203,8 @@
       <div class="field"><label class="lbl" for="stName">Project name</label><input id="stName" class="fld" value="${U.esc(p.name)}"></div>
       <div class="field"><label class="lbl" for="stFolder">Folder for forms</label><input id="stFolder" class="fld" value="${U.esc(p.formsFolder)}"><div class="hint">Usually forms/. Leave empty to put forms at the top of the repo.</div></div>
       <label class="check"><input type="checkbox" id="stPwa"${p.pwa ? ' checked' : ''}><span>Make the exported forms installable as an app (PWA)</span></label>
-      <label class="check"><input type="checkbox" id="stSite"${p.siteLook !== false ? ' checked' : ''}><span>Show the pages as a website (menu at the top and a home page)</span></label>
+      <label class="check"><input type="checkbox" id="stSite"${p.siteLook !== false ? ' checked' : ''}><span>Show the pages as a website (home page, website colors, no window frame)</span></label>
+      <label class="check"><input type="checkbox" id="stMenu"${p.menuBar ? ' checked' : ''}><span>Show a menu bar on top of every page (project name and links to your pages)</span></label>
       <label class="check"><input type="checkbox" id="stScroll"${p.pageScroll ? ' checked' : ''}><span>Let pages scroll (off: each page stays fixed to the window; phones still scroll)</span></label>
       <label class="check"><input type="checkbox" id="stScale"${p.scalePages !== false ? ' checked' : ''}><span>Scale pages to fit the window (the whole page grows and shrinks with the window, text included)</span></label>
       <div class="field" style="margin-top:14px"><span class="lbl">Website colors</span>
@@ -234,12 +235,13 @@
         App.go('#signin');
       }
     };
-    const res = await U.dialog({ title: 'Settings', node, width: 520, buttons: [{ label: 'Cancel', value: null }, { label: 'Save', primary: true, value: (b) => ({ name: $('#stName', b).value.trim(), folder: $('#stFolder', b).value.trim(), pwa: $('#stPwa', b).checked, site: $('#stSite', b).checked, start: $('#stStart', b).value, scroll: $('#stScroll', b).checked, scale: $('#stScale', b).checked, bg: $('#stBg', b).dataset.set ? $('#stBg', b).value : '', fg: $('#stFg', b).dataset.set ? $('#stFg', b).value : '', currency: $('#stCur', b).value.trim(), theme: $('#stTheme', b).value }) }] });
+    const res = await U.dialog({ title: 'Settings', node, width: 520, buttons: [{ label: 'Cancel', value: null }, { label: 'Save', primary: true, value: (b) => ({ name: $('#stName', b).value.trim(), folder: $('#stFolder', b).value.trim(), pwa: $('#stPwa', b).checked, site: $('#stSite', b).checked, menu: $('#stMenu', b).checked, start: $('#stStart', b).value, scroll: $('#stScroll', b).checked, scale: $('#stScale', b).checked, bg: $('#stBg', b).dataset.set ? $('#stBg', b).value : '', fg: $('#stFg', b).dataset.set ? $('#stFg', b).value : '', currency: $('#stCur', b).value.trim(), theme: $('#stTheme', b).value }) }] });
     if (!res || !Store.project) return;
     p.name = res.name || p.name;
     p.formsFolder = res.folder;
     p.pwa = res.pwa;
     p.siteLook = res.site;
+    p.menuBar = res.menu;
     p.startPage = res.start;
     p.pageScroll = res.scroll;
     p.scalePages = res.scale;
