@@ -1,6 +1,6 @@
 /* WebBasic service worker: keeps the app working offline.
    Bump VERSION whenever app files change so users get the new version. */
-const VERSION = 'webbasic-v2.2.1';
+const VERSION = 'webbasic-v2.3.0';
 const RUN = 'webbasic-run'; /* files for Run in a browser tab, written by js/run.js */
 const FILES = [
   './',
@@ -26,6 +26,7 @@ const FILES = [
   'webbasic.config.js',
   'js/util.js',
   'js/controls.js',
+  'js/htmltags.js',
   'js/layoutmodel.js',
   'js/runtime.js',
   'js/generate.js',

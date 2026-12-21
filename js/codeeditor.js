@@ -34,6 +34,23 @@
     return item.slice(i + 1, i + 2) === ')' ? item : item.slice(0, i + 1);
   }
 
+  /* members of plain HTML tags */
+  function tagMembers(t) {
+    const m = ['tag', 'html', 'attr(name, value)'];
+    if (/^(input|textarea|select)$/.test(t)) m.push('value', 'checked', 'placeholder');
+    if (t === 'select' || t === 'ul' || t === 'ol' || t === 'dl') m.push('items');
+    if (t === 'table') m.push('rows');
+    if (t === 'progress' || t === 'meter') m.push('value', 'max');
+    if (t === 'a') m.push('href');
+    if (t === 'img' || t === 'iframe' || t === 'video' || t === 'audio') m.push('src');
+    if (t === 'video' || t === 'audio') m.push('play()', 'pause()', 'currentTime', 'paused', 'duration', 'volume', 'muted', 'loop');
+    if (t === 'dialog') m.push('showModal()', 'show()', 'close()', 'open');
+    if (t === 'details') m.push('open');
+    if (t === 'canvas') m.push("getContext('2d')", 'toDataURL()');
+    if (t === 'form') m.push('reset()', 'requestSubmit()');
+    return m;
+  }
+
   function hint(cm) {
     const cur = cm.getCursor();
     const line = cm.getLine(cur.line).slice(0, cur.ch);
@@ -45,7 +62,7 @@
       start = cur.ch - word.length;
       const obj = m[1];
       const ctl = f && f.controls.find((c) => c.name === obj);
-      list = ctl ? COMMON.concat(BY_TYPE[ctl.type] || []) : (OBJ[obj] || []);
+      list = ctl ? COMMON.concat(BY_TYPE[ctl.type] || (String(ctl.type).indexOf('Tag_') === 0 ? tagMembers(C.TYPES[ctl.type].tag) : [])) : (OBJ[obj] || []);
       if (ctl && C.TYPES[ctl.type].nonVisual) list = BY_TYPE[ctl.type] || [];
     } else {
       const w = line.match(/[A-Za-z_$][\w$]*$/);

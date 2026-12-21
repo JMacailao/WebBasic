@@ -29,7 +29,8 @@
     TabControl: '<path d="M3 20V8h6V5h6v3h6v12z"/><path d="M9 8h6"/>',
     Chart: '<path d="M4 20V4M4 20h16"/><rect x="7" y="12" width="3" height="6"/><rect x="12" y="8" width="3" height="10"/><rect x="17" y="14" width="2" height="4"/>'
   };
-  const icon = (t, size) => '<svg aria-hidden="true" width="' + (size || 18) + '" height="' + (size || 18) + '" viewBox="0 0 24 24" fill="none" stroke="#3b3b3b" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' + (ICON[t] || '') + '</svg>';
+  const TAG_ICON = '<path d="M8 8l-4 4 4 4M16 8l4 4-4 4"/>';
+  const icon = (t, size) => '<svg aria-hidden="true" width="' + (size || 18) + '" height="' + (size || 18) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' + (ICON[t] || (String(t).indexOf('Tag_') === 0 ? TAG_ICON : '')) + '</svg>';
 
   const Ed = {
     root: null, form: null, sel: [], zoom: 1, grid: true, snap: true, placing: null,
@@ -596,6 +597,15 @@
   /* ---------------- add / remove ---------------- */
   Ed.addControl = function (type, x, y, props) {
     const f = Ed.form;
+    const tdef = C.TYPES[type] || {};
+    /* page tags (<title>, <meta>…) open the page settings; parts (<li>, <td>…) add their parent */
+    if (tdef.page) { Ed.pageTag(tdef.page); return null; }
+    if (tdef.special === 'br') { Ed.lineBreak(); return null; }
+    if (tdef.alias) {
+      U.toast(tdef.note, 'ok');
+      props = Object.assign({}, tdef.aliasProps || {}, props || {});
+      type = tdef.alias;
+    }
     let c;
     Ed.change(() => {
       c = C.create(type, x, y, f.controls.map((k) => k.name));
@@ -627,6 +637,52 @@
     });
     Ed.el.left.classList.remove('open');
     return c;
+  };
+
+  /* <br>: a new line in the selected text tag (or a new paragraph with two lines) */
+  Ed.lineBreak = function () {
+    const c = Ed.selected()[0];
+    if (c && C.isTag(c.type) && c.props.content !== undefined && !C.TYPES[c.type].container) {
+      Ed.change(() => { c.props.content = String(c.props.content || '') + '\n'; c.h += Math.round((c.props.fontSize || 9) * 1.6); });
+      U.toast('Added a line break to ' + c.name + '. In Text, every Enter becomes a <br>.', 'ok');
+      return;
+    }
+    const n = Ed.addControl('Tag_p', 24, 24, { content: 'First line\nSecond line' });
+    U.toast('Added a <p> with a <br>. In Text, every Enter becomes a <br>.', 'ok');
+    return n;
+  };
+
+  /* Page tags: they are written into every page, so they open this form's page settings */
+  Ed.pageTag = function (kind) {
+    const focusProp = (key) => {
+      Ed.select([]);
+      Ed.rightTab = 'props';
+      Ed.renderRight();
+      if (window.innerWidth < 900) { Ed.el.right.classList.add('open'); Ed.el.left.classList.remove('open'); }
+      setTimeout(() => {
+        const row = Ed.el.right.querySelector('.r[data-key="' + key + '"]');
+        if (!row) return;
+        row.scrollIntoView({ block: 'center' });
+        const inp = row.querySelector('input,textarea,select');
+        if (inp) inp.focus();
+        row.classList.add('flash');
+        setTimeout(() => row.classList.remove('flash'), 1200);
+      }, 30);
+    };
+    const code = (tab, msg) => { Ed.codeOpen = true; Ed.codeTab = tab; Ed.codeScope = 'form'; Ed.renderCode(); if (Ed.codeCM) Ed.codeCM.focus(); U.toast(msg, 'ok'); };
+    switch (kind) {
+      case 'doctype': case 'head':
+        U.toast('WebBasic writes <!DOCTYPE html>, <html>, <head> and <body> on every page for you. Your <head> settings are in the form\'s Properties, under Page (<head>).', 'ok');
+        focusProp(kind === 'head' ? 'metaDescription' : 'lang');
+        break;
+      case 'html': focusProp('lang'); break;
+      case 'title': focusProp('title'); U.toast('The <title> is the form\'s Text.', 'ok'); break;
+      case 'body': focusProp('backColor'); U.toast('The <body> is this form. Its settings are in Properties.', 'ok'); break;
+      case 'meta': focusProp('metaDescription'); break;
+      case 'link': focusProp('headLinks'); break;
+      case 'style': code('css', 'This is your <style>: CSS for this form. WebBasic saves it in ' + Ed.form.name + '.css.'); break;
+      case 'script': code('js', 'This is your <script>: JavaScript for this form. To load a script file, add its address in Properties > <script src> files.'); break;
+    }
   };
 
   Ed.deleteSelected = function () {
@@ -794,7 +850,7 @@
     const sel = Ed.selected();
     st.innerHTML = '';
     const parts = c
-      ? [sel.length > 1 ? sel.length + ' selected' : c.name + ' (' + c.type + ')', 'X ' + c.x + '  Y ' + c.y, 'W ' + c.w + '  H ' + c.h]
+      ? [sel.length > 1 ? sel.length + ' selected' : c.name + ' (' + (C.TYPES[c.type] && C.TYPES[c.type].label || c.type) + ')', 'X ' + c.x + '  Y ' + c.y, 'W ' + c.w + '  H ' + c.h]
       : [f.name + ' (Form)', 'Width ' + f.width, 'Height ' + f.height];
     parts.push((Ed.snap ? 'Snap ' + GRID + ' px' : 'Snap off') + ' · ' + Math.round(Ed.zoom * 100) + '%');
     parts.push('Database: ' + db);

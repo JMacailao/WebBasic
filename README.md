@@ -56,6 +56,17 @@ It's plain HTML, CSS and JavaScript with no build step. It runs from GitHub Page
 - **Payroll:** employees, pay computation (days x rate - deductions), payslip and payroll report
 - **Attendance:** time clock with Time in / Time out, attendance log and report
 
+**HTML tags as tools.** Besides the Windows-style controls, the toolbox has every common HTML tag, in folding groups with a search box:
+- **Layout boxes that hold other controls:** `<header>`, `<nav>`, `<main>`, `<section>`, `<article>`, `<aside>`, `<footer>`, `<div>`, `<form>` (Submit event), `<fieldset>`, `<details>`, `<dialog>` (open it with `.showModal()`)
+- **Text:** `<h1>`–`<h6>`, `<p>`, `<span>`, `<a>`, `<b>`, `<strong>`, `<i>`, `<em>`, `<u>`, `<small>`, `<mark>`, `<sub>`, `<sup>`, `<code>`, `<pre>`, `<blockquote>`, `<address>`, `<time>`, `<hr>`. Every Enter in Text becomes a `<br>`; the `<br>` tool adds one to the selected text
+- **Lists and tables:** `<ul>`, `<ol>`, `<dl>`, `<table>` (cells split by `|`, header and footer rows, caption)
+- **Forms:** `<button>`, `<input>` (any type), `<label>`, `<textarea>`, `<select>`, `<progress>`, `<meter>`
+- **Media:** `<img>`, `<figure>`, `<video>`, `<audio>`, `<iframe>`, `<canvas>`, `<svg>`
+- **Parts** like `<li>`, `<option>`, `<tr>`, `<td>`, `<source>`, `<legend>`, `<figcaption>` and `<summary>` add their parent tag, ready to edit
+- **Page tags:** `<title>`, `<meta>`, `<link>`, `<script src>` and `<html lang>` are form settings under Properties > Page (<head>); `<style>` and `<script>` open the CSS and JS editors. `<!DOCTYPE html>`, `<head>` and `<body>` are written on every page. `<noscript>` and `<template>` can be dropped on the form
+- Any tag takes **Other attributes** (`role=note`, `aria-label=…`, `data-id=5`). In code: `.text`, `.html`, `.value`, `.items`, `.rows`, `.attr(name, value)`, plus the tag's own abilities like `.play()`, `.showModal()` and `.getContext('2d')`
+- The designer never runs scripts from HTML or SVG you paste in; your exported pages keep exactly what you wrote
+
 **Validation without code.** In Properties > Validation: *Required*, *Must be* (email, phone, number, whole number, date, web address or your own pattern), *Min* / *Max* (length, or value for numbers and dates; `today` works for dates) and your own *Error message*. `Form.save()` stops and marks wrong fields in red with a hint under each one. `Form.validate()` checks without saving. Native PHP pages check before they post.
 
 **Lookups and master-detail**
@@ -166,6 +177,7 @@ js/controls.js      control types, properties, events
 js/layoutmodel.js   containers, Anchor and Dock
 js/codeeditor.js    code editor setup and autocomplete
 js/wizard.js        new form templates and Form from a table
+js/htmltags.js      HTML tags as tools (<section>, <h1>, <video>, <table>…)
 js/templates.js     ready-made apps: POS, Inventory, Payroll, Attendance
 js/run.js           Run: serves the project to a real browser tab, live reload
 js/report.js        draws a report (also copied into exported projects)
