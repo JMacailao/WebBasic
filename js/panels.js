@@ -548,7 +548,18 @@
       f.controls.forEach((k) => { const t = String(k.props.dataField || '').split('.')[0]; if (/^[A-Za-z_]\w*$/.test(t) && k.type !== 'DataGridView' && ts.indexOf(t) < 0) ts.push(t); });
       list = [['', '(the table of the boxes on this page)']].concat(ts.map((t) => [t, 'table ' + t]));
       if (a === 'new') f.controls.filter((k) => k.type === 'Panel' && k.props.popup).forEach((k) => list.push([k.name, 'open pop-up ' + k.name + ', empty']));
+    } else if (a === 'none') {
+      /* nothing picked yet: offer the controls and the pages, and pick When clicked from the choice */
+      list = [['', '(pick a control or a page)']].concat(f.controls.filter((k) => k !== c && !C.TYPES[k.type].nonVisual).map((k) => ['@show:' + k.name, 'Show ' + k.name + ' (' + (k.type === 'Panel' && k.props.popup ? 'pop-up' : (C.TYPES[k.type].label || k.type)) + ')']));
     } else list = [['', '(not needed)']];
+    /* Pages are always listed: picking one changes When clicked to open it */
+    if (['none', 'show', 'hide', 'toggle'].indexOf(a) >= 0) {
+      Store.project.forms.filter((x) => x !== f).forEach((x) => {
+        const t = x.title && x.title !== x.name ? ' (' + x.title + ')' : '';
+        list.push(['@open:' + x.name, 'Go to page ' + x.name + t]);
+        list.push(['@pop:' + x.name, 'Open page ' + x.name + ' as a pop-up']);
+      });
+    }
     if (v && !strict && !list.some((o) => o[0] === v)) list.push([v, v + ' (not found)']);
     return list;
   }
@@ -588,6 +599,9 @@
         else if (c.props[d.key] !== undefined || C.propsFor(c.type).some((x) => x.key === d.key)) c.props[d.key] = val;
         /* a new action: keep Which one only if it still fits */
         if (d.key === 'action' && c.props.target && !targetOptions(c, true).some((o) => o[0] === c.props.target)) c.props.target = '';
+        /* Which one: a page (or a control while When clicked is nothing) also sets When clicked */
+        const pick = d.key === 'target' && String(val).match(/^@(open|pop|show):([A-Za-z_]\w*)$/);
+        if (pick) { c.props.action = pick[1] === 'pop' ? 'openpop' : pick[1]; c.props.target = pick[2]; }
         if (d.key === 'sharedPart' && Ed.partChanged) Ed.partChanged(c);
       }), { keepProps: d.type === 'text' || d.type === 'number' || d.type === 'list' || d.type === 'textarea' || d.type === 'color' });
     }, (d, v) => { sel.forEach((c) => { c.props[d.key] = v; }); liveCanvas(sel); }, commitLive);
