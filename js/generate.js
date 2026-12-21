@@ -18,7 +18,7 @@
   function auth(p) { return Object.assign({ loginForm: 'LoginForm', allowSignUp: false, protectApi: true }, p.auth || {}); }
   function themeClass(p) { return p && p.theme && p.theme !== 'classic' ? 'wb-theme-' + p.theme : ''; }
   function siteOn(p) { return !!p && p.siteLook !== false; }
-  function bodyClass(f, p) { const t = themeClass(p); return 'wb-page' + (siteOn(p) ? ' wb-site' : '') + (p && p.pageScroll ? '' : ' wb-noscroll') + (f.fillWindow ? ' wb-fill' : '') + (t ? ' ' + t : ''); }
+  function bodyClass(f, p) { const t = themeClass(p); return 'wb-page' + (siteOn(p) ? ' wb-site' : '') + (p && p.pageScroll ? '' : ' wb-noscroll') + (p && p.scalePages !== false ? ' wb-scale' : '') + (f.fillWindow ? ' wb-fill' : '') + (t ? ' ' + t : ''); }
   function formClass(f) { return 'wb-form' + (f.showTitleBar === false ? ' no-frame' : '') + (f.requireSignIn ? ' wb-locked' : ''); }
   function cdnFor(p, prov) {
     if (prov === 'supabase') return CDN.supabase + '\n';
@@ -345,6 +345,8 @@ dialog.wb-tag::backdrop{background:rgba(0,0,0,.35)}
 @media (min-width:601px){.wb-noscroll{height:100vh;overflow:hidden}}
 /* Zoomed in (or a small window) and the page no longer fits: it may scroll, so nothing is cut off */
 .wb-noscroll.wb-overflow{overflow:auto}
+/* Scale pages to fit the window: the page keeps its design size and zooms as one piece */
+@media (min-width:601px){.wb-scale .wb-form,.wb-scale.wb-fill .wb-form,.wb-scale.wb-site.wb-fill .wb-form{width:var(--wb-dw)!important;min-width:0!important;max-width:none!important;min-height:0!important;align-self:center!important;flex:none!important}.wb-scale .wb-client,.wb-scale.wb-fill .wb-client{height:var(--wb-dh)!important;min-height:0!important;flex:none!important}.wb-scale .wb-site-main,.wb-scale.wb-site.wb-fill .wb-site-main{max-width:none;align-items:center;padding-left:24px;padding-right:24px}.wb-scale .wb-site-bar{max-width:none}}
 .wb-site-hero{max-width:1248px;width:100%;box-sizing:border-box;margin:0 auto;padding:72px 24px 40px}
 .wb-site-hero-title{font-weight:700;margin:0 0 12px;font-size:clamp(32px,5vw,52px);line-height:1.1;letter-spacing:-.02em}
 .wb-site-hero-text{margin:0 0 28px;font-size:19px;color:var(--s-mute);max-width:620px}
@@ -422,6 +424,7 @@ dialog.wb-tag::backdrop{background:rgba(0,0,0,.35)}
     if (pbg) pv.push('--s-bg:' + pbg, 'background-color:' + pbg);
     if (pfg) pv.push('--s-fg:' + pfg, 'color:' + pfg);
     if (pv.length) lines.push('body.wb-page,body.wb-page.wb-site{' + pv.join(';') + '}');
+    lines.push('/* Design size: kept while the page scales to the window (Settings > Scale pages) */', sel + '{--wb-dw:' + f.width + 'px;--wb-dh:' + f.height + 'px}');
     if (f.fillWindow) {
       lines.push('/* Fills the browser window; the designer size is the smallest it gets */');
       lines.push(sel + '{min-width:' + f.width + 'px}', sel + ' .wb-client{min-height:' + f.height + 'px}');
