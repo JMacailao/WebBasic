@@ -241,7 +241,7 @@
       <button type="button" class="btn sm" data-a="code" aria-pressed="${Ed.codeOpen}">Code</button>
       <button type="button" class="btn sm" data-a="phoneview" aria-pressed="${!!Ed.phoneView}" title="See this page on a phone, and change the order of controls on phones">Phone view</button>
       <label class="sr" for="themeSel">Theme of your app</label>
-      <select id="themeSel" title="Theme of your app (all forms)">${[['classic', 'Classic Windows'], ['win11', 'Windows 11'], ['dark', 'Dark']].map((t) => '<option value="' + t[0] + '"' + (Store.project.theme === t[0] ? ' selected' : '') + '>Theme: ' + t[1] + '</option>').join('')}</select>
+      <select id="themeSel" title="Theme of your app (all forms)">${[['modern', 'Modern'], ['classic', 'Classic Windows'], ['win11', 'Windows 11'], ['dark', 'Dark']].map((t) => '<option value="' + t[0] + '"' + (Store.project.theme === t[0] ? ' selected' : '') + '>Theme: ' + t[1] + '</option>').join('')}</select>
       ${Ed.form.fillWindow ? '<span class="chip blue" title="When opened, this form fills the whole browser window. Use Anchor and Dock to stretch controls.">Fills the window</span>' : ''}
       <span class="muted small" style="margin-left:auto">${Ed.placing ? 'Tap the form to place a ' + Ed.placing + '. Esc to cancel.' : 'Drag controls from the toolbox. Double-click a control to write its code.'}</span>`;
     $('#zoomSel', b).onchange = (e) => { Ed.setZoom(+e.target.value); };
@@ -369,7 +369,7 @@
     if (Ed.phoneView) { Ed.el.stage.style.zoom = 1; renderPhone(f, Ed.el.stage); return; }
     const stage = Ed.el.stage;
     stage.style.zoom = Ed.zoom;
-    stage.classList.remove('wb-theme-win11', 'wb-theme-dark');
+    stage.classList.remove('wb-theme-win11', 'wb-theme-dark', 'wb-theme-modern');
     if (WBGen.themeClass(Store.project)) stage.classList.add(WBGen.themeClass(Store.project));
     const imgs = imagesMap();
     const ctrls = f.controls.slice().sort((a, b) => (a.z || 0) - (b.z || 0));

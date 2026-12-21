@@ -181,8 +181,11 @@
     /* new lists come with a search box, pages and row-to-boxes on (lists already on a page keep their settings) */
     if (type === 'DataGridView') Object.assign(props, { fillForm: true, searchBox: true, pageSize: 20 });
     if (props.text !== undefined && (type === 'Button' || type === 'Label' || type === 'CheckBox' || type === 'RadioButton' || type === 'GroupBox' || type === 'LinkLabel')) props.text = name;
-    return { id: U.uid(), type, name, x: Math.round(x), y: Math.round(y), w: def.w, h: def.h, z: 0, props, events: {} };
+    /* Modern look: roomier buttons and boxes */
+    const roomy = window.Store && Store.project && Store.project.theme === 'modern' ? MODERN_SIZE[type] : null;
+    return { id: U.uid(), type, name, x: Math.round(x), y: Math.round(y), w: roomy ? roomy[0] : def.w, h: roomy ? roomy[1] : def.h, z: 0, props, events: {} };
   }
+  const MODERN_SIZE = { Button: [120, 38], TextBox: [220, 36], ComboBox: [220, 36], DateTimePicker: [220, 36], NumericUpDown: [120, 36], Label: [120, 24], CheckBox: [150, 26], RadioButton: [150, 26], FileUpload: [260, 38] };
 
   /* ----- HTML for one control. opts.designer: inert preview; opts.images: name -> url; opts.native: PHP names ----- */
   function html(c, opts) {

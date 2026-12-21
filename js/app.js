@@ -46,6 +46,7 @@
     if (!res || !res.name) return;
     const name = res.name;
     const p = Store.defaults(name);
+    p.theme = 'modern'; /* new projects start with the Modern look */
     await Store.use(p, Store.keyFor(null));
     WBTemplates.apply(res.tpl);
     Store.log('Started project ' + name + ' on this device');

@@ -151,7 +151,7 @@
       return { opened: true };
     }
     const local = await U.store.get('project:' + key);
-    project = local ? Store.normalize(local) : Store.defaults(opts.projectName || repo.name);
+    project = local ? Store.normalize(local) : Object.assign(Store.defaults(opts.projectName || repo.name), { theme: 'modern' });
     project.repo = repo;
     if (opts.formsFolder != null) project.formsFolder = opts.formsFolder;
     if (opts.provider) project.db.provider = opts.provider;
