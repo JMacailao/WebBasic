@@ -26,6 +26,7 @@
       startPage: '',
       pageScroll: false,
       siteBg: '',
+      plainPages: true,
       siteFg: '',
       db: { provider: 'none', supabaseUrl: '', supabaseKey: '', firebase: { apiKey: '', authDomain: '', projectId: '', storageBucket: '', appId: '' }, mysql: { host: 'localhost', port: '3306', name: 'webbasic', user: 'root' } },
       repo: null,
@@ -51,6 +52,11 @@
     out.activity = p.activity || [];
     out.images = (p.images || []).filter((i) => i && i.name);
     out.forms = (p.forms || []).map(Store.normalizeForm);
+    /* One time per project: old pages lose the window frame, like new pages. Show window frame in Properties brings it back. */
+    if (!p.plainPages) {
+      out.forms.forEach((f) => { f.showTitleBar = false; });
+      out.plainPages = true;
+    }
     out.auth = Object.assign({ loginForm: 'LoginForm', allowSignUp: false, protectApi: true }, p.auth || {});
     out.theme = ['classic', 'win11', 'dark'].indexOf(p.theme) >= 0 ? p.theme : 'classic';
     out.siteLook = p.siteLook !== false;
