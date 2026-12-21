@@ -525,6 +525,8 @@
   }
 
   /* When clicked > Which one: the controls, pages or tables that fit the chosen action */
+  /* The page whose panels and divs "Inside which panel or div" lists: this page, or the page a button goes to */
+  function insideForm(c) { return c.props.action === 'gotoin' ? Store.project.forms.find((x) => x.name === c.props.target) || null : Ed.form; }
   function targetOptions(c, strict) {
     const f = Ed.form, a = c.props.action || 'none', v = c.props.target || '';
     let list;
@@ -539,7 +541,7 @@
       list = [['', '(the first tab control)']].concat(f.controls.filter((k) => k.type === 'TabControl').map((k) => [k.name, k.name]));
     } else if (a === 'copy') {
       list = [['', '(pick one)']].concat(f.controls.filter((k) => k !== c && !C.TYPES[k.type].nonVisual && !C.TYPES[k.type].container).map((k) => [k.name, k.name + ' (' + (C.TYPES[k.type].label || k.type) + ')']));
-    } else if (a === 'open' || a === 'openpop' || a === 'openin') {
+    } else if (a === 'open' || a === 'openpop' || a === 'openin' || a === 'gotoin') {
       list = [['', '(pick a page)']].concat(Store.project.forms.filter((x) => x !== f).map((x) => [x.name, x.name + (x.title && x.title !== x.name ? ' (' + x.title + ')' : '')]));
     } else if (a === 'new' || a === 'save' || a === 'delete') {
       const ts = [];
@@ -561,11 +563,12 @@
     const layout = C.TYPES[prim.type].nonVisual ? [] : [P('x', 'X', 'Layout', 'number'), P('y', 'Y', 'Layout', 'number'), P('w', 'Width', 'Layout', 'number', { min: 8 }), P('h', 'Height', 'Layout', 'number', { min: 8 })];
     defs = head.concat(defs.filter((d) => d.group === 'Appearance'), layout, defs.filter((d) => d.group !== 'Appearance'));
     defs = defs.map((d) => (d.type === 'target' ? Object.assign({}, d, { type: 'select', options: targetOptions(prim) })
-      : d.type === 'inside' ? Object.assign({}, d, { type: 'select', options: [['', '(pick a panel or div)']].concat(Ed.form.controls.filter((k) => k !== prim && C.TYPES[k.type].container && !C.TYPES[k.type].tabs).map((k) => [k.name, k.name + ' (' + (C.TYPES[k.type].label || k.type) + ')'])).concat(prim.props[d.key] && !Ed.form.controls.some((k) => k.name === prim.props[d.key]) ? [[prim.props[d.key], prim.props[d.key] + ' (not found)']] : []) })
+      : d.type === 'inside' ? Object.assign({}, d, { type: 'select', options: [['', prim.props.action === 'gotoin' && !insideForm(prim) ? '(pick the page first)' : '(pick a panel or div)']].concat((insideForm(prim) || { controls: [] }).controls.filter((k) => k !== prim && C.TYPES[k.type].container && !C.TYPES[k.type].tabs).map((k) => [k.name, k.name + ' (' + (C.TYPES[k.type].label || k.type) + ')'])).concat(prim.props[d.key] && !(insideForm(prim) || { controls: [] }).controls.some((k) => k.name === prim.props[d.key]) ? [[prim.props[d.key], prim.props[d.key] + ' (not found)']] : []) })
+      : d.type === 'anypage' ? Object.assign({}, d, { type: 'select', options: [['', '(pick a page)']].concat(Store.project.forms.filter((x) => x.name !== prim.props.target).map((x) => [x.name, x.name + (x.title && x.title !== x.name ? ' (' + x.title + ')' : '')])).concat(prim.props[d.key] && !Store.project.forms.some((x) => x.name === prim.props[d.key]) ? [[prim.props[d.key], prim.props[d.key] + ' (not found)']] : []) })
       : d.type === 'pagepick' ? Object.assign({}, d, { type: 'select', options: [['', '(none)']].concat(Store.project.forms.filter((x) => x !== Ed.form).map((x) => [x.name, x.name + (x.title && x.title !== x.name ? ' (' + x.title + ')' : '')])).concat(prim.props[d.key] && !Store.project.forms.some((x) => x.name === prim.props[d.key]) ? [[prim.props[d.key], prim.props[d.key] + ' (not found)']] : []) })
       : d.type === 'gridpick' ? Object.assign({}, d, { type: 'select', options: [['', '(none)']].concat(Ed.form.controls.filter((k) => k.type === 'DataGridView').map((k) => [k.name, k.name])).concat(prim.props[d.key] && !Ed.form.controls.some((k) => k.name === prim.props[d.key]) ? [[prim.props[d.key], prim.props[d.key] + ' (not found)']] : []) })
       : d))
-      .filter((d) => !(d.key === 'report' && prim.props.action !== 'report') && !(d.key === 'mailTo' && prim.props.action !== 'email') && !(d.key === 'inside' && prim.props.action !== 'openin'));
+      .filter((d) => !(d.key === 'report' && prim.props.action !== 'report') && !(d.key === 'mailTo' && prim.props.action !== 'email') && !(d.key === 'inside' && prim.props.action !== 'openin' && prim.props.action !== 'gotoin') && !(d.key === 'innerPage' && prim.props.action !== 'gotoin'));
     const get = (d) => (d.key === 'name' || d.key === 'locked' || d.key === 'x' || d.key === 'y' || d.key === 'w' || d.key === 'h') ? prim[d.key] : prim.props[d.key];
     grid.innerHTML = rowsHtml(defs, get, 'cp');
     bindRows(grid, defs, 'cp', (d, el) => {
