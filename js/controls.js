@@ -62,7 +62,7 @@
       P('tooltip', 'ToolTip', 'Behavior', 'text'),
       P('dataField', 'DataField', 'Data', 'text', { hint: 'table.column, for example customers.name' })
     ],
-    Button: [P('action', 'Action', 'Behavior', 'select', { options: ['none', 'submit', 'reset', 'print', 'report'], hint: 'print = print this form. report = print the report named below' }), P('report', 'Report to print', 'Behavior', 'text', { hint: 'Report name, for example SalesReport' })],
+    Button: [P('hoverBackColor', 'Hover BackColor', 'Appearance', 'color', { hint: 'Color when the mouse is over it' }), P('hoverForeColor', 'Hover ForeColor (text)', 'Appearance', 'color'), P('action', 'Action', 'Behavior', 'select', { options: ['none', 'submit', 'reset', 'print', 'report'], hint: 'print = print this form. report = print the report named below' }), P('report', 'Report to print', 'Behavior', 'text', { hint: 'Report name, for example SalesReport' })],
     Label: [P('textAlign', 'TextAlign', 'Appearance', 'select', { options: ['left', 'center', 'right'] })],
     TextBox: [P('placeholder', 'Placeholder', 'Appearance', 'text'), P('password', 'Password', 'Behavior', 'bool'), P('multiline', 'Multiline', 'Behavior', 'bool'), P('readOnly', 'ReadOnly', 'Behavior', 'bool'), P('maxLength', 'MaxLength (0 = none)', 'Behavior', 'number', { min: 0, max: 100000 }),
       REQ(), P('validate', 'Must be', 'Validation', 'select', { options: ['none', 'email', 'phone', 'number', 'integer', 'date', 'url', 'pattern'] }),

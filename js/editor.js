@@ -292,7 +292,7 @@
     const vars = (bg ? '--s-bg:' + bg + ';' : '') + (fg ? '--s-fg:' + fg + ';' : '');
     const login = (p.auth && p.auth.loginForm) || 'LoginForm';
     const links = p.forms.filter((x) => x.name !== login).map((x) => '<a href="#" data-goto="' + x.id + '"' + (x.id === f.id ? ' aria-current="page"' : '') + ' title="Open ' + U.esc(x.name) + ' in the editor">' + U.esc(x.title || x.name) + '</a>').join('');
-    const head = isStartPage() ? '' : '<div class="wb-site-head" style="position:static"><div class="wb-site-bar" style="max-width:none"><span class="wb-site-brand">' + U.esc(p.name) + '</span><div class="wb-site-nav">' + links + '</div></div></div>';
+    const head = p.menuBar !== true || isStartPage() ? '' : '<div class="wb-site-head" style="position:static"><div class="wb-site-bar" style="max-width:none"><span class="wb-site-brand">' + U.esc(p.name) + '</span><div class="wb-site-nav">' + links + '</div></div></div>';
     return '<div class="wb-site ed-site ' + WBGen.themeClass(p) + '" style="width:' + (f.width + 48) + 'px;' + vars + '">' + head + '<div class="wb-site-main' + (isStartPage() ? ' wb-site-start' : '') + '" style="max-width:none">';
   }
   function siteTitle(f) {
