@@ -15,7 +15,7 @@
   function auth(p) { return Object.assign({ loginForm: 'LoginForm', allowSignUp: false, protectApi: true }, p.auth || {}); }
   function themeClass(p) { return p && p.theme && p.theme !== 'classic' ? 'wb-theme-' + p.theme : ''; }
   function siteOn(p) { return !!p && p.siteLook !== false; }
-  function bodyClass(f, p) { const t = themeClass(p); return 'wb-page' + (siteOn(p) ? ' wb-site' : '') + (f.fillWindow ? ' wb-fill' : '') + (t ? ' ' + t : ''); }
+  function bodyClass(f, p) { const t = themeClass(p); return 'wb-page' + (siteOn(p) ? ' wb-site' : '') + (p && p.pageScroll ? '' : ' wb-noscroll') + (f.fillWindow ? ' wb-fill' : '') + (t ? ' ' + t : ''); }
   function formClass(f) { return 'wb-form' + (f.showTitleBar === false ? ' no-frame' : '') + (f.requireSignIn ? ' wb-locked' : ''); }
   function cdnFor(p, prov) {
     if (prov === 'supabase') return CDN.supabase + '\n';
@@ -338,6 +338,8 @@ dialog.wb-tag::backdrop{background:rgba(0,0,0,.35)}
 .wb-site.wb-fill .wb-form{min-height:0;align-self:stretch}
 .wb-home .wb-site-main,.wb-home.wb-site .wb-site-main{max-width:none;padding:0;align-items:stretch}
 .wb-site-start{padding-top:24px}
+/* No scrolling unless Settings > Let pages scroll is on. Phones still scroll: their controls stack top to bottom. */
+@media (min-width:601px){.wb-noscroll{height:100vh;overflow:hidden}}
 .wb-site-foot{border-top:1px solid var(--s-line);padding:20px 24px;text-align:center;color:var(--s-mute);font-size:14px}
 .wb-site-hero{max-width:1248px;width:100%;box-sizing:border-box;margin:0 auto;padding:72px 24px 40px}
 .wb-site-hero-title{font-weight:700;margin:0 0 12px;font-size:clamp(32px,5vw,52px);line-height:1.1;letter-spacing:-.02em}
@@ -921,7 +923,7 @@ ${sw}</body>
 <title>${esc(p.name)}</title>
 ${pwa}<link rel="stylesheet" href="common.css">
 </head>
-<body class="wb-page wb-site wb-home${t ? ' ' + t : ''}">
+<body class="wb-page wb-site wb-home${p.pageScroll ? '' : ' wb-noscroll'}${t ? ' ' + t : ''}">
 ${siteHead(p, null, '', ext, true)}<div class="wb-site-hero">
   <div class="wb-site-hero-title">${esc(p.name)}</div>
   <div class="wb-site-hero-text">Welcome! Pick a page below to get started.</div>
