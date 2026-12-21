@@ -29,7 +29,7 @@
     Timer:          { group: 'Components', prefix: 'tmr', w: 0, h: 0, nonVisual: true, props: { interval: 1000, enabledAtStart: false }, events: ['Tick'] }
   };
 
-  const COMMON_PROPS = { font: '', fontSize: 9, bold: false, italic: false, foreColor: '', backColor: '', enabled: true, visible: true, opacity: 100, radius: 0, tabIndex: 0, tooltip: '', cssClass: '', dataField: '', dock: 'None', anchor: 'Top, Left' };
+  const COMMON_PROPS = { icon: '', iconPos: 'before', iconSize: 16, font: '', fontSize: 9, bold: false, italic: false, foreColor: '', backColor: '', enabled: true, visible: true, opacity: 100, radius: 0, tabIndex: 0, tooltip: '', cssClass: '', dataField: '', dock: 'None', anchor: 'Top, Left' };
 
   /* Property grid rows */
   const P = (key, label, group, type, extra) => Object.assign({ key, label, group, type }, extra || {});
@@ -51,6 +51,9 @@
       P('radius', 'BorderRadius (px)', 'Appearance', 'number', { min: 0, max: 999 }),
       P('opacity', 'Opacity (%)', 'Appearance', 'range', { min: 0, max: 100, step: 5 }),
       P('cssClass', 'CssClass', 'Appearance', 'text'),
+      P('icon', 'Icon (picture)', 'Icon', 'image', { hint: 'A picture from Images. Upload… adds a new one.' }),
+      P('iconPos', 'Icon place', 'Icon', 'select', { options: ['before', 'after', 'top', 'background'] }),
+      P('iconSize', 'Icon size (px)', 'Icon', 'number', { min: 8, max: 256 }),
       P('dock', 'Dock', 'Layout', 'select', { options: ['None', 'Top', 'Bottom', 'Left', 'Right', 'Fill'] }),
       P('anchor', 'Anchor', 'Layout', 'anchor'),
       P('enabled', 'Enabled', 'Behavior', 'bool'),
@@ -89,11 +92,11 @@
   };
   /* Which common props make no sense per type */
   const HIDE = {
-    TextBox: [], PictureBox: ['text', 'font', 'fontSize', 'bold', 'italic', 'foreColor'], ProgressBar: ['text', 'font', 'fontSize', 'bold', 'italic', 'foreColor'],
+    TextBox: [], PictureBox: ['text', 'font', 'fontSize', 'bold', 'italic', 'foreColor', 'icon', 'iconPos', 'iconSize'], ProgressBar: ['text', 'font', 'fontSize', 'bold', 'italic', 'foreColor'],
     HtmlBox: ['text'], Panel: ['text', 'dataField'], GroupBox: ['dataField'], DataGridView: ['text'],
     RichTextBox: ['text'], MenuStrip: ['text', 'dataField'], StatusStrip: ['text', 'dataField'], TabControl: ['text', 'dataField'], Chart: ['text'],
     ComboBox: ['text'], ListBox: ['text'], DateTimePicker: ['text'], NumericUpDown: ['text'],
-    Timer: ['dock', 'anchor', 'text', 'font', 'fontSize', 'bold', 'italic', 'foreColor', 'backColor', 'radius', 'opacity', 'cssClass', 'enabled', 'visible', 'tabIndex', 'tooltip', 'dataField']
+    Timer: ['icon', 'iconPos', 'iconSize', 'dock', 'anchor', 'text', 'font', 'fontSize', 'bold', 'italic', 'foreColor', 'backColor', 'radius', 'opacity', 'cssClass', 'enabled', 'visible', 'tabIndex', 'tooltip', 'dataField']
   };
 
   const FORM_PROPS = [
