@@ -5,7 +5,7 @@
 
   /* Each type: name prefix, default size, default props, events (first = double-click default) */
   const TYPES = {
-    Button:         { group: 'Common', prefix: 'btn', w: 80, h: 28, props: { text: 'Button', action: 'none', report: '' }, events: ['Click', 'MouseEnter', 'MouseLeave'] },
+    Button:         { group: 'Common', prefix: 'btn', w: 80, h: 28, props: { text: 'Button', action: 'none', target: '', report: '' }, events: ['Click', 'MouseEnter', 'MouseLeave'] },
     Label:          { group: 'Common', prefix: 'lbl', w: 100, h: 20, props: { text: 'Label', textAlign: 'left' }, events: ['Click', 'DoubleClick'] },
     TextBox:        { group: 'Common', prefix: 'txt', w: 160, h: 24, props: { text: '', placeholder: '', password: false, multiline: false, readOnly: false, maxLength: 0, required: false, validate: 'none', pattern: '', minValue: '', maxValue: '', errorText: '' }, events: ['TextChanged', 'KeyDown', 'Enter', 'Leave'] },
     CheckBox:       { group: 'Common', prefix: 'chk', w: 130, h: 22, props: { text: 'CheckBox', checked: false, required: false, errorText: '' }, events: ['CheckedChanged', 'Click'] },
@@ -23,14 +23,14 @@
     MenuStrip:      { group: 'Menus & toolbars', prefix: 'mnu', w: 300, h: 26, props: { items: ['File: New, Open, -, Exit', 'Help: About'], dock: 'Top' }, events: ['ItemClicked'] },
     StatusStrip:    { group: 'Menus & toolbars', prefix: 'sts', w: 300, h: 24, props: { items: ['Ready'], dock: 'Bottom' }, events: ['Click'] },
     GroupBox:       { group: 'Containers', prefix: 'grp', w: 240, h: 120, container: true, props: { text: 'GroupBox' }, events: [] },
-    Panel:          { group: 'Containers', prefix: 'pnl', w: 240, h: 120, container: true, props: { borderStyle: 'fixedSingle' }, events: ['Click'] },
+    Panel:          { group: 'Containers', prefix: 'pnl', w: 240, h: 120, container: true, props: { borderStyle: 'fixedSingle', popup: false, popupClose: true, closeOutside: true, sharedPart: '' }, events: ['Click'] },
     TabControl:     { group: 'Containers', prefix: 'tab', w: 320, h: 200, container: true, tabs: true, props: { tabs: ['Page 1', 'Page 2'], selectedIndex: 0 }, events: ['SelectedIndexChanged'] },
-    DataGridView:   { group: 'Data', prefix: 'dgv', w: 360, h: 150, props: { columns: ['id', 'name', 'email'], autoLoad: true, exportButtons: false, masterControl: '', detailKey: '' }, events: ['CellClick', 'RowEnter'] },
+    DataGridView:   { group: 'Data', prefix: 'dgv', w: 360, h: 150, props: { columns: ['id', 'name', 'email'], autoLoad: true, fillForm: true, exportButtons: false, masterControl: '', detailKey: '' }, events: ['CellClick', 'RowEnter'] },
     Chart:          { group: 'Data', prefix: 'cht', w: 320, h: 200, props: { chartType: 'bar', title: '', labels: ['Jan', 'Feb', 'Mar', 'Apr'], values: ['12', '19', '7', '15'], labelField: '', valueField: '', autoLoad: false }, events: ['Click'] },
     Timer:          { group: 'Components', prefix: 'tmr', w: 0, h: 0, nonVisual: true, props: { interval: 1000, enabledAtStart: false }, events: ['Tick'] }
   };
 
-  const COMMON_PROPS = { icon: '', iconPos: 'before', iconSize: 16, font: '', fontSize: 9, bold: false, italic: false, foreColor: '', backColor: '', enabled: true, visible: true, opacity: 100, radius: 0, tabIndex: 0, tooltip: '', cssClass: '', dataField: '', dock: 'None', anchor: 'Top, Left' };
+  const COMMON_PROPS = { icon: '', iconPos: 'before', iconSize: 16, font: '', fontSize: 9, bold: false, italic: false, foreColor: '', backColor: '', enabled: true, visible: true, showEffect: 'none', opacity: 100, radius: 0, tabIndex: 0, tooltip: '', cssClass: '', dataField: '', dock: 'None', anchor: 'Top, Left' };
 
   /* Property grid rows */
   const P = (key, label, group, type, extra) => Object.assign({ key, label, group, type }, extra || {});
@@ -40,6 +40,13 @@
     P('listSource', 'ListSource (table.column)', 'Data', 'text', { hint: 'Fill the list from a table, for example categories.name' }),
     P('valueMember', 'ValueMember (column to save)', 'Data', 'text', { hint: 'Empty = save the shown text. id = save the row id' })
   ];
+  /* When clicked: what a button does without code. Which one: a control, a page or a table, by the action. */
+  const ACTIONS = [['none', '(nothing: use code)'], ['show', 'Show a control or panel'], ['hide', 'Hide a control or panel'], ['toggle', 'Show or hide (each click)'], ['open', 'Open a page'],
+    ['new', 'New record (clear the boxes)'], ['save', 'Save the record'], ['delete', 'Delete the record'], ['close', 'Close the pop-up it is in'], ['print', 'Print this page'], ['report', 'Print a report'], ['submit', 'Submit (PHP pages)'], ['reset', 'Clear the boxes (no checks)']];
+  const ACT_LABEL = ACTIONS.slice(0, 9);
+  const WHEN = P('action', 'When clicked', 'When clicked', 'select', { options: ACTIONS, hint: 'Works with no code. Your Click code still runs too' });
+  const WHEN_SHORT = P('action', 'When clicked', 'When clicked', 'select', { options: ACT_LABEL });
+  const TARGET = P('target', 'Which one', 'When clicked', 'target', { hint: 'The control, page or table the action is for' });
   const PROPS = {
     _common: [
       P('text', 'Text', 'Appearance', 'text'),
@@ -58,13 +65,14 @@
       P('dock', 'Dock', 'Layout', 'select', { options: ['None', 'Top', 'Bottom', 'Left', 'Right', 'Fill'] }),
       P('anchor', 'Anchor', 'Layout', 'anchor'),
       P('enabled', 'Enabled', 'Behavior', 'bool'),
-      P('visible', 'Visible', 'Behavior', 'bool'),
+      P('visible', 'Visible (shown when the page opens)', 'Behavior', 'bool', { hint: 'Off = hidden at the start. Show it with a button (When clicked = Show) or code: pnl1.visible = true' }),
+      P('showEffect', 'Show effect', 'Behavior', 'select', { options: [['none', 'none'], ['fade', 'Fade in'], ['slide-down', 'Slide down'], ['slide-up', 'Slide up'], ['slide-left', 'Slide from the right'], ['slide-right', 'Slide from the left'], ['zoom', 'Zoom in']], hint: 'How it appears when it is shown' }),
       P('tabIndex', 'TabIndex', 'Behavior', 'number', { min: 0, max: 999 }),
       P('tooltip', 'ToolTip', 'Behavior', 'text'),
       P('dataField', 'DataField', 'Data', 'text', { hint: 'table.column, for example customers.name' })
     ],
-    Button: [P('hoverBackColor', 'Hover BackColor', 'Appearance', 'color', { hint: 'Color when the mouse is over it' }), P('hoverForeColor', 'Hover ForeColor (text)', 'Appearance', 'color'), P('action', 'Action', 'Behavior', 'select', { options: ['none', 'submit', 'reset', 'print', 'report'], hint: 'print = print this form. report = print the report named below' }), P('report', 'Report to print', 'Behavior', 'text', { hint: 'Report name, for example SalesReport' })],
-    Label: [P('hoverBackColor', 'Hover BackColor', 'Appearance', 'color', { hint: 'Color when the mouse is over it' }), P('hoverForeColor', 'Hover ForeColor (text)', 'Appearance', 'color'), P('textAlign', 'TextAlign', 'Appearance', 'select', { options: ['left', 'center', 'right'] })],
+    Button: [P('hoverBackColor', 'Hover BackColor', 'Appearance', 'color', { hint: 'Color when the mouse is over it' }), P('hoverForeColor', 'Hover ForeColor (text)', 'Appearance', 'color'), WHEN, TARGET, P('report', 'Report to print', 'When clicked', 'text', { hint: 'Report name, for example SalesReport' })],
+    Label: [P('hoverBackColor', 'Hover BackColor', 'Appearance', 'color', { hint: 'Color when the mouse is over it' }), P('hoverForeColor', 'Hover ForeColor (text)', 'Appearance', 'color'), P('textAlign', 'TextAlign', 'Appearance', 'select', { options: ['left', 'center', 'right'] }), WHEN_SHORT, TARGET],
     TextBox: [P('hoverBackColor', 'Hover BackColor', 'Appearance', 'color', { hint: 'Color when the mouse is over it' }), P('hoverForeColor', 'Hover ForeColor (text)', 'Appearance', 'color'), P('placeholder', 'Placeholder', 'Appearance', 'text'), P('password', 'Password', 'Behavior', 'bool'), P('multiline', 'Multiline', 'Behavior', 'bool'), P('readOnly', 'ReadOnly', 'Behavior', 'bool'), P('maxLength', 'MaxLength (0 = none)', 'Behavior', 'number', { min: 0, max: 100000 }),
       REQ(), P('validate', 'Must be', 'Validation', 'select', { options: ['none', 'email', 'phone', 'number', 'integer', 'date', 'url', 'pattern'] }),
       P('pattern', 'Pattern (regular expression)', 'Validation', 'text', { hint: 'Used when Must be = pattern, for example ^[A-Z]{3}-\\d{4}$' }),
@@ -77,7 +85,7 @@
     DateTimePicker: [P('value', 'Value (YYYY-MM-DD)', 'Data', 'text'), REQ(), P('minValue', 'Earliest date (YYYY-MM-DD or today)', 'Validation', 'text'), P('maxValue', 'Latest date (YYYY-MM-DD or today)', 'Validation', 'text'), ERR],
     NumericUpDown: [P('value', 'Value', 'Data', 'number'), P('min', 'Minimum', 'Data', 'number'), P('max', 'Maximum', 'Data', 'number'), P('step', 'Increment', 'Data', 'number'), REQ(), ERR],
     LinkLabel: [P('href', 'Link (href)', 'Behavior', 'text')],
-    PictureBox: [P('image', 'Image', 'Appearance', 'image'), P('sizeMode', 'SizeMode', 'Appearance', 'select', { options: ['normal', 'stretch', 'zoom', 'center', 'cover'] }), P('alt', 'AltText', 'Appearance', 'text')],
+    PictureBox: [P('image', 'Image', 'Appearance', 'image'), P('sizeMode', 'SizeMode', 'Appearance', 'select', { options: ['normal', 'stretch', 'zoom', 'center', 'cover'] }), P('alt', 'AltText', 'Appearance', 'text'), WHEN_SHORT, TARGET],
     ProgressBar: [P('value', 'Value', 'Data', 'number'), P('max', 'Maximum', 'Data', 'number')],
     HtmlBox: [P('html', 'HTML', 'Appearance', 'textarea')],
     RichTextBox: [P('html', 'Text (HTML)', 'Appearance', 'textarea'), P('toolbar', 'Show toolbar', 'Appearance', 'bool'), P('readOnly', 'ReadOnly', 'Behavior', 'bool'), REQ(), ERR],
@@ -85,8 +93,12 @@
     StatusStrip: [P('items', 'Panels (one per line)', 'Data', 'list')],
     TabControl: [P('tabs', 'Tab pages (one per line)', 'Data', 'list'), P('selectedIndex', 'SelectedIndex', 'Behavior', 'number', { min: 0, max: 50 })],
     Chart: [P('chartType', 'ChartType', 'Appearance', 'select', { options: ['bar', 'line', 'pie', 'doughnut'] }), P('title', 'Title', 'Appearance', 'text'), P('labels', 'Labels (one per line)', 'Data', 'list'), P('values', 'Values (one per line)', 'Data', 'list'), P('labelField', 'LabelField (from DataField table)', 'Data', 'text'), P('valueField', 'ValueField', 'Data', 'text'), P('autoLoad', 'Load data at start', 'Data', 'bool')],
-    Panel: [P('borderStyle', 'BorderStyle', 'Appearance', 'select', { options: ['none', 'fixedSingle'] })],
-    DataGridView: [P('columns', 'Columns (one per line)', 'Data', 'list'), P('autoLoad', 'Load data at start', 'Data', 'bool'),
+    Panel: [P('borderStyle', 'BorderStyle', 'Appearance', 'select', { options: ['none', 'fixedSingle'] }),
+      P('popup', 'Show as a pop-up', 'Pop-up', 'bool', { hint: 'Opens in the middle of the screen with the page dimmed behind it. Hidden until a button shows it' }),
+      P('popupClose', 'Show a close button (X)', 'Pop-up', 'bool'),
+      P('closeOutside', 'Close by clicking outside or Esc', 'Pop-up', 'bool'),
+      P('sharedPart', 'Shared part name', 'Shared part', 'text', { hint: 'Give it a name, like Header, to use it on other pages from the toolbox. A change copies to every page that has it' })],
+    DataGridView: [P('columns', 'Columns (one per line)', 'Data', 'list'), P('autoLoad', 'Load data at start', 'Data', 'bool'), P('fillForm', 'Clicking a row fills the boxes', 'Data', 'bool', { hint: 'Shows the row in the boxes with the same table, ready for Save or Delete' }),
       P('exportButtons', 'Show Print, CSV and Excel buttons', 'Appearance', 'bool'),
       P('masterControl', 'Master (grid or list name)', 'Master-detail', 'text', { hint: 'Show only rows that belong to the row picked there, for example dgvCustomers' }),
       P('detailKey', 'DetailKey (column with the master id)', 'Master-detail', 'text', { hint: 'For example customer_id' })],
@@ -98,7 +110,7 @@
     HtmlBox: ['text'], Panel: ['text', 'dataField'], GroupBox: ['dataField'], DataGridView: ['text'],
     RichTextBox: ['text'], MenuStrip: ['text', 'dataField'], StatusStrip: ['text', 'dataField'], TabControl: ['text', 'dataField'], Chart: ['text'],
     ComboBox: ['text'], ListBox: ['text'], DateTimePicker: ['text'], NumericUpDown: ['text'],
-    Timer: ['icon', 'iconPos', 'iconSize', 'dock', 'anchor', 'text', 'font', 'fontSize', 'bold', 'italic', 'foreColor', 'backColor', 'radius', 'opacity', 'cssClass', 'enabled', 'visible', 'tabIndex', 'tooltip', 'dataField']
+    Timer: ['icon', 'iconPos', 'iconSize', 'dock', 'anchor', 'text', 'font', 'fontSize', 'bold', 'italic', 'foreColor', 'backColor', 'radius', 'opacity', 'cssClass', 'enabled', 'visible', 'showEffect', 'tabIndex', 'tooltip', 'dataField']
   };
 
   const FORM_PROPS = [
@@ -158,7 +170,10 @@
     opts = opts || {};
     const p = c.props;
     const id = esc(c.name);
-    const cls = (extra) => 'class="' + extra + (p.cssClass ? ' ' + esc(p.cssClass) : '') + '"';
+    /* hidden when the page opens (a class, so .visible = true can show it again); pop-ups always start hidden */
+    const popup = c.type === 'Panel' && !!p.popup;
+    const hideCls = !opts.designer && (p.visible === false || popup) ? ' wb-hide' : '';
+    const cls = (extra) => 'class="' + extra + hideCls + (p.cssClass ? ' ' + esc(p.cssClass) : '') + '"';
     const dis = (!opts.designer && p.enabled === false) ? ' disabled' : '';
     const ti = (!opts.designer && p.tabIndex) ? ' tabindex="' + (+p.tabIndex) + '"' : '';
     const tip = p.tooltip ? ' title="' + esc(p.tooltip) + '"' : '';
@@ -178,7 +193,11 @@
       if (p.maxValue !== undefined && String(p.maxValue).trim() !== '') vd += ' data-max="' + esc(String(p.maxValue).trim()) + '"';
       if (vd && p.errorText) vd += ' data-error="' + esc(p.errorText) + '"';
       if (p.listSource && /^[A-Za-z_]\w*\.[A-Za-z_]\w*$/.test(p.listSource)) vd += ' data-list-source="' + esc(p.listSource) + '"' + (p.valueMember && /^[A-Za-z_]\w*$/.test(p.valueMember) ? ' data-value-member="' + esc(p.valueMember) + '"' : '');
-      if (c.type === 'Button' && (p.action === 'print' || p.action === 'report')) vd += ' data-action="' + p.action + '"' + (p.report ? ' data-report="' + esc(p.report) + '"' : '');
+      if (p.action && p.action !== 'none' && p.action !== 'submit' && p.action !== 'reset' && ACTIONS.some((a) => a[0] === p.action)) {
+        vd += ' data-action="' + p.action + '"' + (p.report ? ' data-report="' + esc(p.report) + '"' : '') + (p.target && /^[A-Za-z_][\w]*$/.test(p.target) ? ' data-target="' + esc(p.target) + '"' : '');
+      }
+      if (p.showEffect && p.showEffect !== 'none') vd += ' data-effect="' + esc(p.showEffect) + '"';
+      if (c.type === 'DataGridView' && p.fillForm) vd += ' data-fill-form="1"';
       if (c.type === 'DataGridView') {
         const t = String(p.dataField || '').split('.')[0];
         if (/^[A-Za-z_]\w*$/.test(t)) vd += ' data-table="' + esc(t) + '"';
@@ -190,7 +209,7 @@
     const items = Array.isArray(p.items) ? p.items : [];
     switch (c.type) {
       case 'Button': {
-        const t = p.action === 'submit' ? 'submit' : p.action === 'reset' ? 'reset' : 'button';
+        const t = p.action === 'submit' || (opts.native && p.action === 'save') ? 'submit' : p.action === 'reset' ? 'reset' : 'button';
         return '<button' + base + ' ' + cls('wb-btn') + ' type="' + (opts.designer ? 'button' : t) + '"' + (opts.native ? ' name="' + id + '"' : '') + '>' + esc(p.text) + '</button>';
       }
       case 'Label':
@@ -242,8 +261,12 @@
         return '<div' + base + ' ' + cls('wb-status') + ' role="status">' + items.map((t) => '<span>' + esc(t) + '</span>').join('') + '</div>';
       case 'GroupBox':
         return '<div' + base + ' ' + cls('wb-grp') + ' role="group" aria-label="' + esc(p.text) + '"><span class="wb-grp-title">' + esc(p.text) + '</span>' + (opts.inner || '') + '</div>';
-      case 'Panel':
-        return '<div' + base + ' ' + cls('wb-pnl' + (p.borderStyle === 'none' ? ' no-border' : '')) + '>' + (opts.inner || '') + '</div>';
+      case 'Panel': {
+        if (!popup) return '<div' + base + ' ' + cls('wb-pnl' + (p.borderStyle === 'none' ? ' no-border' : '')) + '>' + (opts.inner || '') + '</div>';
+        if (opts.designer) return '<div' + base + ' ' + cls('wb-pnl wb-popup-design' + (p.borderStyle === 'none' ? ' no-border' : '')) + '>' + (opts.inner || '') + '</div>';
+        const x = p.popupClose !== false ? '<button type="button" class="wb-popup-x" aria-label="Close" title="Close">&#10005;</button>' : '';
+        return '<div' + base + ' ' + cls('wb-pnl wb-popup' + (p.borderStyle === 'none' ? ' no-border' : '')) + ' role="dialog" aria-modal="true"' + (p.closeOutside !== false ? ' data-close-outside="1"' : '') + '>' + x + (opts.inner || '') + '</div>';
+      }
       case 'TabControl': {
         const tabs = Array.isArray(p.tabs) && p.tabs.length ? p.tabs : ['Page 1'];
         const act = opts.activePage != null ? opts.activePage : Math.min(+p.selectedIndex || 0, tabs.length - 1);
@@ -328,5 +351,5 @@
   const RESERVED = ['Form', 'WB', 'data', 'api', 'MessageBox', 'window', 'document', 'form', 'this', 'class', 'function', 'var', 'let', 'const', 'return', 'new', 'delete', 'default', 'switch', 'case', 'if', 'else', 'for', 'while', 'do', 'in', 'of', 'try', 'catch', 'finally', 'throw', 'typeof', 'instanceof', 'void', 'yield', 'await', 'async', 'import', 'export', 'super', 'null', 'true', 'false', 'undefined', 'NaN', 'Infinity', 'eval', 'arguments'];
   function validName(n) { return NAME_RE.test(n) && RESERVED.indexOf(n) < 0; }
 
-  window.WBControls = { parseMenus, chartSvg, TYPES, COMMON_PROPS, PROPS, HIDE, FORM_PROPS, FORM_EVENTS, DOM_EVENT, propsFor, create, html, validName, phpStr };
+  window.WBControls = { ACTIONS, parseMenus, chartSvg, TYPES, COMMON_PROPS, PROPS, HIDE, FORM_PROPS, FORM_EVENTS, DOM_EVENT, propsFor, create, html, validName, phpStr };
 })();

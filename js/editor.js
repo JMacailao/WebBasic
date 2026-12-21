@@ -46,6 +46,7 @@
     const p = Store.project;
     Ed.root = root;
     Ed.form = (formId && Store.form(formId)) || p.forms[0];
+    Ed.rememberParts(Ed.form);
     Ed.sel = [];
     Ed.activePages = {};
     Ed.active = true;
@@ -126,11 +127,15 @@
   /* Wrap every edit: undo point + save */
   Ed.change = function (fn, opts) {
     Store.checkpoint(Ed.form);
+    const partsBefore = Ed.partList().map((q) => q.name).join('|');
     fn();
     WBLayout.applyDocks(Ed.form);
     Ed.form.updatedAt = new Date().toISOString();
+    Ed.syncParts(Ed.form);
     Store.save();
     Ed.refresh(opts);
+    if (Ed.leftTab === 'tools' && Ed.partList().map((q) => q.name).join('|') !== partsBefore) Ed.renderLeft();
+    if (Ed.partNote) { const now = Date.now(); if (!Ed.partNoteAt || now - Ed.partNoteAt > 8000) { U.toast(Ed.partNote, 'ok'); Ed.partNoteAt = now; } Ed.partNote = ''; }
   };
 
   Ed.selected = () => Ed.sel.map((id) => Ed.form.controls.find((c) => c.id === id)).filter(Boolean);
@@ -200,6 +205,7 @@
     const f = Store.form(id);
     if (!f) return;
     Ed.form = f; Ed.sel = []; Ed.placing = null;
+    Ed.rememberParts(f);
     history.replaceState(null, '', '#editor/' + f.id);
     Ed.renderAll();
   };
@@ -217,8 +223,8 @@
     U.toast('Saved on this device' + (Store.project.repo ? '. Use Save to GitHub to commit.' : '.'), 'ok');
   };
 
-  Ed.undo = function () { if (Store.undo(Ed.form)) { Ed.refresh(); U.toast('Undo'); } };
-  Ed.redo = function () { if (Store.redo(Ed.form)) { Ed.refresh(); U.toast('Redo'); } };
+  Ed.undo = function () { if (Store.undo(Ed.form)) { Ed.syncParts(Ed.form); Store.save(); Ed.refresh(); U.toast('Undo'); } };
+  Ed.redo = function () { if (Store.redo(Ed.form)) { Ed.syncParts(Ed.form); Store.save(); Ed.refresh(); U.toast('Redo'); } };
 
   /* ---------------- canvas bar ---------------- */
   function renderBar() {
@@ -326,6 +332,13 @@
       el.dataset.id = c.id;
       el.setAttribute('style', styleFor(c, f));
       if (c.locked) el.classList.add('locked');
+      /* small tags on the design: pop-up, shared part, hidden at start */
+      const marks = [];
+      if (c.type === 'Panel' && c.props.popup) marks.push('Pop-up');
+      if (c.type === 'Panel' && String(c.props.sharedPart || '').trim()) marks.push('Shared: ' + String(c.props.sharedPart).trim());
+      if (c.props.visible === false && !(c.type === 'Panel' && c.props.popup)) marks.push('Hidden at start');
+      if (marks.length && !/^(INPUT|IMG|SELECT|TEXTAREA|PROGRESS|BUTTON)$/.test(el.tagName)) el.dataset.mark = marks.join(' · ');
+      else if (marks.length) el.title = marks.join(' · ');
       client.appendChild(el);
     });
     if (Ed.guides) client.appendChild(U.el(guidesHtml(f)));
@@ -747,6 +760,107 @@
     U.toast('Deleted ' + ids.length + ' control' + (ids.length > 1 ? 's' : '') + '. Ctrl+Z to undo.');
   };
 
+  /* ---------------- shared parts: one panel used on many pages ----------------
+     A panel with a Shared part name is the same on every page that has it: a change on one page
+     (its size, look and everything inside it) is copied to the others. Each page keeps its own place for it. */
+  Ed.partSigs = {};
+  const partsIn = (f) => f.controls.filter((c) => c.type === 'Panel' && String(c.props.sharedPart || '').trim());
+  const partName = (c) => String(c.props.sharedPart || '').trim();
+  function partSig(f, pnl) {
+    const kids = WBLayout.descendants(f, pnl.id);
+    const idx = {}; idx[pnl.id] = 0;
+    kids.forEach((k, i) => { idx[k.id] = i + 1; });
+    return JSON.stringify([pnl.w, pnl.h, pnl.props, pnl.events || {}].concat(kids.map((k) => [k.type, k.name, k.x - pnl.x, k.y - pnl.y, k.w, k.h, k.z || 0, k.page || 0, idx[k.parent], k.props, k.events || {}])));
+  }
+  /* Copy a part's content (not its place) from one panel to another */
+  function copyPart(srcF, src, dstF, dst) {
+    const kids = WBLayout.descendants(srcF, src.id);
+    const old = WBLayout.descendants(dstF, dst.id);
+    dstF.controls = dstF.controls.filter((c) => old.indexOf(c) < 0);
+    dst.w = src.w; dst.h = src.h;
+    dst.props = U.clone(src.props);
+    dst.events = U.clone(src.events || {});
+    const dx = dst.x - src.x, dy = dst.y - src.y;
+    const map = {}; map[src.id] = dst.id;
+    kids.forEach((k) => { map[k.id] = U.uid(); });
+    const taken = dstF.controls.map((c) => c.name);
+    kids.forEach((k) => {
+      const c = U.clone(k);
+      c.id = map[k.id]; c.parent = map[k.parent] || dst.id;
+      c.x = k.x + dx; c.y = k.y + dy;
+      c.name = uniqueName(k.name, taken); taken.push(c.name);
+      dstF.controls.push(c);
+    });
+  }
+  Ed.rememberParts = function (f) {
+    Ed.partSigs = {};
+    if (f) partsIn(f).forEach((c) => { Ed.partSigs[partName(c)] = partSig(f, c); });
+  };
+  /* After a change on this page: copy changed parts to every other page that has them */
+  Ed.syncParts = function (f) {
+    const p = Store.project;
+    if (!f || !p) return 0;
+    let pages = 0;
+    partsIn(f).forEach((src) => {
+      const name = partName(src), sig = partSig(f, src);
+      if (Ed.partSigs[name] === sig) return;
+      Ed.partSigs[name] = sig;
+      p.forms.forEach((g) => {
+        const dsts = partsIn(g).filter((d) => d !== src && partName(d) === name && (g !== f || WBLayout.descendants(f, src.id).indexOf(d) < 0));
+        dsts.forEach((d) => copyPart(f, src, g, d));
+        if (dsts.length && g !== f) { g.updatedAt = new Date().toISOString(); pages++; }
+      });
+    });
+    if (pages) Ed.partNote = 'Shared part copied to ' + pages + ' other page' + (pages > 1 ? 's' : '') + '.';
+    return pages;
+  };
+  /* A panel just got a Shared part name: if another page has that part, take its content */
+  Ed.partChanged = function (c) {
+    const name = partName(c);
+    if (!name) return;
+    const f = Ed.form;
+    let src = null, srcF = null;
+    Store.project.forms.some((g) => { const d = partsIn(g).find((x) => x !== c && partName(x) === name); if (d) { src = d; srcF = g; } return !!d; });
+    if (src) { copyPart(srcF, src, f, c); U.toast('This panel now shows the shared part ' + name + '.', 'ok'); }
+    Ed.partSigs[name] = partSig(f, c);
+  };
+  /* Every shared part in the project, by name, with the panel to copy from */
+  Ed.partList = function () {
+    const out = [];
+    const seen = {};
+    const order = [Ed.form].concat(Store.project.forms.filter((g) => g !== Ed.form));
+    order.forEach((g) => partsIn(g).forEach((c) => { const n = partName(c); if (!seen[n]) { seen[n] = 1; out.push({ name: n, form: g, panel: c }); } }));
+    return out.sort((a, b) => a.name.localeCompare(b.name));
+  };
+  /* Toolbox > Shared parts: put a part on this page */
+  Ed.addPart = function (name, x, y) {
+    const it = Ed.partList().find((q) => q.name === name);
+    if (!it) return;
+    const f = Ed.form, src = it.panel, kids = WBLayout.descendants(it.form, src.id);
+    Ed.change(() => {
+      const taken = f.controls.map((c) => c.name);
+      const pnl = U.clone(src);
+      pnl.id = U.uid(); pnl.parent = null; pnl.page = 0; pnl.locked = false;
+      pnl.name = uniqueName(src.name, taken); taken.push(pnl.name);
+      pnl.x = U.clamp(Math.round(x), 0, Math.max(0, f.width - 16)); pnl.y = U.clamp(Math.round(y), 0, Math.max(0, f.height - 16));
+      pnl.z = f.controls.reduce((m, c) => Math.max(m, c.z || 0), 0) + 1;
+      f.controls.push(pnl);
+      const map = {}; map[src.id] = pnl.id;
+      kids.forEach((k) => { map[k.id] = U.uid(); });
+      kids.forEach((k) => {
+        const c = U.clone(k);
+        c.id = map[k.id]; c.parent = map[k.parent] || pnl.id;
+        c.x = k.x - src.x + pnl.x; c.y = k.y - src.y + pnl.y;
+        c.name = uniqueName(k.name, taken); taken.push(c.name);
+        f.controls.push(c);
+      });
+      WBLayout.assignParent(f, pnl, Ed.activePages);
+      Ed.partSigs[name] = partSig(f, pnl);
+      Ed.sel = [pnl.id];
+    });
+    Ed.el.left.classList.remove('open');
+  };
+
   function uniqueName(base, taken) {
     const m = base.match(/^(.*?)(\d*)$/);
     const stem = m[1] || base;
@@ -1071,6 +1185,8 @@
   /* ---------------- toolbox drag ---------------- */
   Ed.bindTool = function (btn) {
     const type = btn.dataset.type;
+    const part = btn.dataset.part || '';
+    const add = (x, y) => (part ? Ed.addPart(part, x, y) : Ed.addControl(type, x, y));
     btn.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return;
       e.preventDefault();
@@ -1078,10 +1194,11 @@
       let ghost = null;
       track(e, (ev) => {
         if (!ghost && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 6) return;
-        if (!ghost) { ghost = U.el('<div class="drag-ghost"></div>'); ghost.textContent = type; document.body.appendChild(ghost); Ed.el.left.classList.remove('open'); }
+        if (!ghost) { ghost = U.el('<div class="drag-ghost"></div>'); ghost.textContent = part || type; document.body.appendChild(ghost); Ed.el.left.classList.remove('open'); }
         ghost.style.left = (ev.clientX + 8) + 'px';
         ghost.style.top = (ev.clientY + 8) + 'px';
       }, (ev) => {
+        if (!ghost && part) { const n = Ed.form.controls.length; add(16 + (n % 10) * GRID * 2, 16 + (n % 10) * GRID * 2); return; }
         if (!ghost) {
           Ed.placing = Ed.placing === type ? null : type;
           if (Ed.placing && window.innerWidth < 900) Ed.el.left.classList.remove('open');
@@ -1095,7 +1212,7 @@
         if (C.TYPES[type].nonVisual && over && Ed.el.canvas.contains(over)) { Ed.addControl(type, 0, 0); return; }
         if (ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom) {
           const pt = pointIn(client, ev);
-          Ed.addControl(type, snapV(pt.x, ev), snapV(pt.y, ev));
+          add(snapV(pt.x, ev), snapV(pt.y, ev));
         }
       });
     });
@@ -1103,7 +1220,7 @@
       if (e.key !== 'Enter' && e.key !== ' ') return;
       e.preventDefault();
       const n = Ed.form.controls.length;
-      Ed.addControl(type, 16 + (n % 10) * GRID * 2, 16 + (n % 10) * GRID * 2);
+      add(16 + (n % 10) * GRID * 2, 16 + (n % 10) * GRID * 2);
     });
   };
 })();

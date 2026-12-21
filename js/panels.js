@@ -32,6 +32,15 @@
     else Panels.dbEditor(body, () => { Ed.renderCodeSoon(); Ed.renderStatus(); Ed.renderTop(); }, true);
   };
 
+  /* Toolbox > Shared parts: panels with a Shared part name, ready to put on any page */
+  function partsHtml() {
+    const list = Ed.partList ? Ed.partList() : [];
+    const shut = U.pref.get('toolsClosed', []).indexOf('Shared parts') >= 0;
+    return '<details class="tool-sec" data-g="Shared parts"' + (shut ? '' : ' open') + '><summary class="tool-group">Shared parts <span class="n">' + list.length + '</span></summary>' +
+      list.map((it) => '<button type="button" class="tool" data-type="Panel" data-part="' + U.esc(it.name) + '" data-find="' + U.esc((it.name + ' shared part panel').toLowerCase()) + '" title="' + U.esc('Shared part ' + it.name + ': drag onto the page, or click to add it. Changes copy to every page that has it') + '">' + Ed.icon('Panel') + '<span>' + U.esc(it.name) + '</span></button>').join('') +
+      (list.length ? '' : '<p class="hint" style="margin:4px 8px 8px">Select a panel and give it a <b>Shared part name</b> (Properties), like Header. It shows here, ready to put on any page.</p>') + '</details>';
+  }
+
   function toolsPanel(body) {
     const groups = {};
     Object.keys(C.TYPES).forEach((t) => { (groups[C.TYPES[t].group] = groups[C.TYPES[t].group] || []).push(t); });
@@ -47,9 +56,11 @@
     body.innerHTML = '<div class="tool-find"><label class="sr" for="toolFind">Find a tool</label><input id="toolFind" type="search" placeholder="Find a tool, like table or <h1>" autocomplete="off"></div>' +
       Object.keys(groups).map((g) => '<details class="tool-sec" data-g="' + U.esc(g) + '"' + (shut.indexOf(g) >= 0 ? '' : ' open') + '><summary class="tool-group">' + U.esc(g) + ' <span class="n">' + groups[g].length + '</span></summary>' +
         groups[g].map(toolBtn).join('') + '</details>').join('') +
+      partsHtml() +
       '<p class="tool-none hint" hidden style="margin:8px">No tool matches.</p>' +
       '<p class="hint" style="margin:12px 8px">Drag a control onto the form. On a phone: tap a control, then tap the form. Press Enter on a control here to add it.</p>';
     $$('.tool', body).forEach((b) => {
+      if (b.dataset.part) { Ed.bindTool(b); return; }
       const d = C.TYPES[b.dataset.type];
       if (d.page) b.addEventListener('click', () => Ed.pageTag(d.page));
       else if (d.special === 'br') b.addEventListener('click', () => Ed.lineBreak());
@@ -358,7 +369,10 @@
       case 'number': return '<input type="number" id="' + id + '" value="' + U.esc(v) + '"' + (def.min != null ? ' min="' + def.min + '"' : '') + (def.max != null ? ' max="' + def.max + '"' : '') + '>';
       case 'range': return '<input type="range" id="' + id + '" min="' + def.min + '" max="' + def.max + '" step="' + (def.step || 1) + '" value="' + U.esc(v === '' ? 100 : v) + '"><span class="small" style="width:38px;text-align:right">' + U.esc(v === '' ? 100 : v) + '%</span>';
       case 'color': return '<input type="color" id="' + id + '_c" value="' + (/^#[0-9a-f]{6}$/i.test(v) ? v : '#ffffff') + '" aria-label="' + def.label + ' picker"><input type="text" id="' + id + '" value="' + U.esc(v) + '" placeholder="default">';
-      case 'select': return '<select id="' + id + '">' + def.options.map((o) => '<option value="' + U.esc(o) + '"' + (String(o) === String(v) ? ' selected' : '') + '>' + U.esc(o || '(default)') + '</option>').join('') + '</select>';
+      case 'select': return '<select id="' + id + '">' + def.options.map((o) => {
+        const ov = Array.isArray(o) ? o[0] : o, ol = Array.isArray(o) ? o[1] : (o || '(default)');
+        return '<option value="' + U.esc(ov) + '"' + (String(ov) === String(v) ? ' selected' : '') + '>' + U.esc(ol) + '</option>';
+      }).join('') + '</select>';
       case 'list': return '<textarea id="' + id + '" rows="3">' + U.esc((Array.isArray(v) ? v : []).join('\n')) + '</textarea>';
       case 'textarea': return '<textarea id="' + id + '" rows="4">' + U.esc(v) + '</textarea>';
       case 'anchor': {
@@ -451,6 +465,7 @@
     });
   }
   function commitLive() {
+    if (Ed.syncParts) Ed.syncParts(Ed.form);
     Store.save();
     Ed.renderCodeSoon();
     Ed.renderStatus();
@@ -487,6 +502,27 @@
     }, (d, v) => { f[d.key] = v; liveCanvas(); }, commitLive);
   }
 
+  /* When clicked > Which one: the controls, pages or tables that fit the chosen action */
+  function targetOptions(c, strict) {
+    const f = Ed.form, a = c.props.action || 'none', v = c.props.target || '';
+    let list;
+    if (a === 'show' || a === 'hide' || a === 'toggle' || a === 'close') {
+      const ctls = f.controls.filter((k) => k !== c && !C.TYPES[k.type].nonVisual);
+      const rank = (k) => (k.type === 'Panel' && k.props.popup ? 0 : C.TYPES[k.type].container ? 1 : 2);
+      ctls.sort((x, y) => rank(x) - rank(y) || x.name.localeCompare(y.name));
+      list = [['', a === 'close' ? '(the pop-up it is in)' : '(pick one)']].concat(ctls.map((k) => [k.name, k.name + ' (' + (k.type === 'Panel' && k.props.popup ? 'pop-up' : (C.TYPES[k.type].label || k.type)) + ')']));
+    } else if (a === 'open') {
+      list = [['', '(pick a page)']].concat(Store.project.forms.filter((x) => x !== f).map((x) => [x.name, x.name + (x.title && x.title !== x.name ? ' (' + x.title + ')' : '')]));
+    } else if (a === 'new' || a === 'save' || a === 'delete') {
+      const ts = [];
+      f.controls.forEach((k) => { const t = String(k.props.dataField || '').split('.')[0]; if (/^[A-Za-z_]\w*$/.test(t) && k.type !== 'DataGridView' && ts.indexOf(t) < 0) ts.push(t); });
+      list = [['', '(the table of the boxes on this page)']].concat(ts.map((t) => [t, 'table ' + t]));
+      if (a === 'new') f.controls.filter((k) => k.type === 'Panel' && k.props.popup).forEach((k) => list.push([k.name, 'open pop-up ' + k.name + ', empty']));
+    } else list = [['', '(not needed)']];
+    if (v && !strict && !list.some((o) => o[0] === v)) list.push([v, v + ' (not found)']);
+    return list;
+  }
+
   function controlGrid(grid, sel) {
     const prim = sel[0];
     const same = sel.every((c) => c.type === prim.type);
@@ -496,6 +532,8 @@
     head.push(P('locked', 'Locked', 'Design', 'bool'));
     const layout = C.TYPES[prim.type].nonVisual ? [] : [P('x', 'X', 'Layout', 'number'), P('y', 'Y', 'Layout', 'number'), P('w', 'Width', 'Layout', 'number', { min: 8 }), P('h', 'Height', 'Layout', 'number', { min: 8 })];
     defs = head.concat(defs.filter((d) => d.group === 'Appearance'), layout, defs.filter((d) => d.group !== 'Appearance'));
+    defs = defs.map((d) => (d.type === 'target' ? Object.assign({}, d, { type: 'select', options: targetOptions(prim) }) : d))
+      .filter((d) => !(d.key === 'report' && prim.props.action !== 'report'));
     const get = (d) => (d.key === 'name' || d.key === 'locked' || d.key === 'x' || d.key === 'y' || d.key === 'w' || d.key === 'h') ? prim[d.key] : prim.props[d.key];
     grid.innerHTML = rowsHtml(defs, get, 'cp');
     bindRows(grid, defs, 'cp', (d, el) => {
@@ -513,6 +551,9 @@
         if (d.key === 'locked') c.locked = val;
         else if (d.key === 'x' || d.key === 'y' || d.key === 'w' || d.key === 'h') c[d.key] = Math.max(d.key === 'w' || d.key === 'h' ? 8 : -9999, Math.round(val));
         else if (c.props[d.key] !== undefined || C.propsFor(c.type).some((x) => x.key === d.key)) c.props[d.key] = val;
+        /* a new action: keep Which one only if it still fits */
+        if (d.key === 'action' && c.props.target && !targetOptions(c, true).some((o) => o[0] === c.props.target)) c.props.target = '';
+        if (d.key === 'sharedPart' && Ed.partChanged) Ed.partChanged(c);
       }), { keepProps: d.type === 'text' || d.type === 'number' || d.type === 'list' || d.type === 'textarea' || d.type === 'color' });
     }, (d, v) => { sel.forEach((c) => { c.props[d.key] = v; }); liveCanvas(sel); }, commitLive);
   }

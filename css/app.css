@@ -369,3 +369,8 @@ html[data-theme="dark"] .tool svg{opacity:.9}
 .tool-group .n{margin-left:auto;font-size:11px;color:var(--muted)}
 .tag-tool span{font-family:Consolas,"Courier New",monospace;font-size:12.5px}
 .props .r.flash,.r.flash{background:var(--accent-bg);transition:background .6s}
+/* Design area: tags on pop-ups, shared parts and controls hidden at start */
+.ed-stage [data-mark]{position:absolute}
+.ed-stage [data-mark]::before{content:attr(data-mark);position:absolute;left:0;top:0;z-index:4;padding:2px 6px;border-radius:0 0 4px 0;background:#5b3fa8;color:#fff;font:600 10px/1.3 "Segoe UI",system-ui,sans-serif;pointer-events:none;white-space:nowrap;letter-spacing:.02em}
+.ed-stage .wb-popup-design{box-shadow:0 10px 32px rgba(0,0,0,.22),inset 0 0 0 1px #a0a0a0;border-radius:8px;background-color:#fff}
+.ed-stage.wb-theme-dark .wb-popup-design{background-color:#2b2b2b}
