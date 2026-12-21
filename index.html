@@ -6,6 +6,7 @@
 <title>WebBasic - Make it simple and easy</title>
 <meta name="description" content="WebBasic: a drag and drop, Windows Forms style designer for HTML, CSS, JavaScript and PHP forms, with GitHub sync and Supabase, Firebase, MariaDB or XAMPP databases.">
 <meta name="theme-color" content="#0067c0">
+<script>/* dark mode before the page draws */try{var t=JSON.parse(localStorage.getItem('wbp:appTheme')||'"light"');if(t==='dark'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.setAttribute('data-theme','dark');}catch(e){}</script>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -18,6 +19,7 @@
 <noscript><p style="padding:40px">WebBasic needs JavaScript turned on.</p></noscript>
 <script>window.WB_NO_AUTORUN = true;</script>
 <script src="vendor/jszip.min.js"></script>
+<script src="vendor/qrcode.js"></script>
 <script src="vendor/codemirror/codemirror.js"></script>
 <script src="vendor/codemirror/mode-xml.js"></script>
 <script src="vendor/codemirror/mode-javascript.js"></script>
@@ -31,20 +33,26 @@
 <script src="vendor/codemirror/matchbrackets.js"></script>
 <script src="vendor/codemirror/active-line.js"></script>
 <script src="vendor/codemirror/comment.js"></script>
+<script src="webbasic.config.js"></script>
 <script src="js/util.js"></script>
 <script src="js/controls.js"></script>
 <script src="js/layoutmodel.js"></script>
 <script src="js/runtime.js"></script>
+<script src="js/report.js"></script>
 <script src="js/generate.js"></script>
 <script src="js/store.js"></script>
 <script src="js/github.js"></script>
 <script src="js/sync.js"></script>
 <script src="js/editor.js"></script>
+<script src="js/touch.js"></script>
 <script src="js/panels.js"></script>
 <script src="js/layout.js"></script>
 <script src="js/codeeditor.js"></script>
 <script src="js/wizard.js"></script>
 <script src="js/run.js"></script>
+<script src="js/reports.js"></script>
+<script src="js/templates.js"></script>
+<script src="js/qr.js"></script>
 <script src="js/screens.js"></script>
 <script src="js/app.js"></script>
 </body>

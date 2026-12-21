@@ -148,6 +148,7 @@
       <span class="sep wide"></span>
       <button type="button" class="btn run-btn" data-act="run" title="${php ? 'Run on XAMPP or with test data' : 'Run in a browser tab'} (F5)">&#9654; Run</button>
       <button type="button" class="btn" data-act="preview" title="Preview inside WebBasic (Shift+F5)">Preview</button>
+      <button type="button" class="btn wide" data-act="phone" title="Open on your phone (QR code)">Phone</button>
       <button type="button" class="btn" data-act="save" title="Save (Ctrl+S)">Save</button>
       ${p.repo ? '<button type="button" class="btn primary" data-act="push" title="Save to GitHub (Ctrl+Shift+S)">Save to GitHub</button>' : '<button type="button" class="btn primary" data-act="zip">Download zip</button>'}
       <button type="button" class="btn ghost ed-only-small" data-act="toggle-right" aria-label="Show properties">Props</button>`;
@@ -163,6 +164,7 @@
       else if (a === 'redo') Ed.redo();
       else if (a === 'shortcuts') Ed.showShortcuts();
       else if (a === 'run') WBRun.start(Ed.form);
+      else if (a === 'phone') WBQR.dialog(Ed.form);
       else if (a === 'preview') Ed.preview();
       else if (a === 'xampp') App.xamppHelp();
       else if (a === 'save') Ed.saveLocal();
@@ -206,9 +208,12 @@
       <button type="button" class="btn sm" data-a="grid" aria-pressed="${Ed.grid}">Grid</button>
       <button type="button" class="btn sm" data-a="snap" aria-pressed="${Ed.snap}">Snap to grid</button>
       <button type="button" class="btn sm" data-a="code" aria-pressed="${Ed.codeOpen}">Code</button>
+      <label class="sr" for="themeSel">Theme of your app</label>
+      <select id="themeSel" title="Theme of your app (all forms)">${[['classic', 'Classic Windows'], ['win11', 'Windows 11'], ['dark', 'Dark']].map((t) => '<option value="' + t[0] + '"' + (Store.project.theme === t[0] ? ' selected' : '') + '>Theme: ' + t[1] + '</option>').join('')}</select>
       ${Ed.form.fillWindow ? '<span class="chip blue" title="When opened, this form fills the whole browser window. Use Anchor and Dock to stretch controls.">Fills the window</span>' : ''}
       <span class="muted small" style="margin-left:auto">${Ed.placing ? 'Tap the form to place a ' + Ed.placing + '. Esc to cancel.' : 'Drag controls from the toolbox. Double-click a control to write its code.'}</span>`;
     $('#zoomSel', b).onchange = (e) => { Ed.setZoom(+e.target.value); };
+    $('#themeSel', b).onchange = (e) => { Store.project.theme = e.target.value; Store.log('Theme: ' + e.target.selectedOptions[0].textContent.replace('Theme: ', '')); Store.save(); Ed.renderCanvas(); Ed.updateGenerated && Ed.updateGenerated(); };
     b.onclick = (e) => {
       const t = e.target.closest('[data-a]');
       if (!t) return;
@@ -247,6 +252,8 @@
     const f = Ed.form;
     const stage = Ed.el.stage;
     stage.style.zoom = Ed.zoom;
+    stage.classList.remove('wb-theme-win11', 'wb-theme-dark');
+    if (WBGen.themeClass(Store.project)) stage.classList.add(WBGen.themeClass(Store.project));
     const imgs = imagesMap();
     const ctrls = f.controls.slice().sort((a, b) => (a.z || 0) - (b.z || 0));
     const visual = ctrls.filter((c) => !C.TYPES[c.type].nonVisual);
@@ -375,6 +382,8 @@
       if (Ed.placing) { e.preventDefault(); const pt = pointIn(client, e); Ed.addControl(Ed.placing, snapV(pt.x), snapV(pt.y)); Ed.placing = null; renderBar(); return; }
       const ctlEl = e.target.closest('.wb-client > [data-id]');
       if (ctlEl) { e.preventDefault(); startMove(e, client, ctlEl.dataset.id); return; }
+      /* one finger on an empty spot scrolls the canvas on phones (see touch.js) */
+      if (e.pointerType === 'touch') return;
       e.preventDefault();
       startMarquee(e, client);
     };
@@ -382,6 +391,7 @@
       const ctlEl = e.target.closest('.wb-client > [data-id]');
       if (ctlEl) Ed.addHandler(ctlEl.dataset.id);
     };
+    if (window.WBTouch) { WBTouch.bind(client); WBTouch.bindPinch(Ed.el.canvas); }
     const tb = $('.wb-titlebar', Ed.el.stage);
     if (tb) {
       tb.onpointerdown = () => { Ed.sel = []; Ed.renderSelection(); Ed.renderRight(); Ed.renderStatus(); };
@@ -413,7 +423,7 @@
   function track(e, onMove, onUp) {
     const target = e.target;
     try { target.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
-    const move = (ev) => onMove(ev);
+    const move = (ev) => { if (window.WBTouch && WBTouch.pinching) return; onMove(ev); };
     const up = (ev) => {
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
@@ -879,7 +889,7 @@
     ['Files', [['Save on this device', 'Ctrl+S'], ['Save to GitHub', 'Ctrl+Shift+S'], ['New form', 'Ctrl+N (installed app) or Alt+N'], ['Switch form', 'Ctrl+O'], ['Show shortcuts', 'Ctrl+/']]]
   ];
   Ed.showShortcuts = function () {
-    const html = Ed.SHORTCUTS.map((g) => '<h3 style="font-size:13px;margin:14px 0 4px;color:#5f5f5f">' + g[0] + '</h3>' +
+    const html = Ed.SHORTCUTS.map((g) => '<h3 style="font-size:13px;margin:14px 0 4px;color:var(--muted)">' + g[0] + '</h3>' +
       g[1].map((r) => '<div class="row" style="justify-content:space-between;padding:4px 0;border-bottom:1px solid #f0f0f0"><span>' + U.esc(r[0]) + '</span><kbd>' + U.esc(r[1]) + '</kbd></div>').join('')).join('') +
       '<p class="hint" style="margin-top:12px">On a Mac, Ctrl is Cmd. Shortcuts pause while you type in a box. Some, like Ctrl+N, only work in the installed app because the browser keeps them.</p>';
     U.dialog({ title: 'Keyboard shortcuts', html, width: 520 });

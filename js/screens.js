@@ -42,6 +42,7 @@
           <h2 id="si-h" style="margin:0;font-size:28px;font-weight:600">Sign in to get started</h2>
           <p class="muted" style="margin:8px 0 22px;font-size:15px">WebBasic saves your forms to GitHub, so it needs your permission first.</p>
           <button type="button" class="btn dark big" style="width:100%" data-a="github">${GIT}Continue with GitHub</button>
+          ${GH.oauthReady() ? '<p class="small muted" style="margin:6px 0 0">One tap: GitHub asks you to allow WebBasic, then you come right back.</p>' : ''}
           <div class="row" style="justify-content:space-between;margin-top:10px">
             <button type="button" class="btn ghost sm" data-a="token">Use a personal access token</button>
             <button type="button" class="btn ghost sm" data-a="offline">Work offline (no GitHub)</button>
@@ -51,7 +52,7 @@
             <div class="perm">${CHECK}<span>Create new repositories for your forms</span></div>
             <div class="perm">${CHECK}<span>Read and write files in the repos you choose</span></div>
             <div class="perm">${CHECK}<span>Turn on GitHub Pages to publish forms</span></div>
-            <div class="small muted" style="margin-top:10px;padding-top:10px;border-top:1px solid #eee">You type your password on github.com, never here. You can remove access any time in GitHub settings.</div>
+            <div class="small muted" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line)">You type your password on github.com, never here. You can remove access any time in GitHub settings.</div>
           </div>
           ${recent.length ? '<div style="margin-top:22px"><div class="lbl">Open a project on this device</div>' + recent.slice(0, 5).map((r) => '<button type="button" class="repo-item" style="margin-bottom:6px" data-open="' + U.esc(r.key) + '"><span style="flex:1"><b>' + U.esc(r.name) + '</b><span class="small muted" style="display:block">' + (r.repo ? U.esc(r.repo.owner + '/' + r.repo.name) : 'On this device only') + ' · ' + U.timeAgo(r.updatedAt) + '</span></span></button>').join('') + '</div>' : ''}
           <p class="small muted" style="margin-top:18px"><a href="#" data-a="install" class="hidden" id="installLink">Install WebBasic as an app</a> <a href="#" data-a="auth">Set up "Continue with GitHub"</a></p>
@@ -79,7 +80,7 @@
 
   S.tokenDialog = async function (fromButton) {
     const node = U.el(`<div>
-      ${fromButton ? '<p class="small" style="background:#fff4ce;color:#6b3d00;padding:8px 10px;border-radius:6px">One-click "Continue with GitHub" is not set up yet. For now, sign in with a GitHub token. It takes a minute.</p>' : ''}
+      ${fromButton ? '<p class="small" style="background:var(--warn-bg);color:var(--warn);padding:8px 10px;border-radius:6px">One-click "Continue with GitHub" is not set up yet. For now, sign in with a GitHub token. It takes a minute.</p>' : ''}
       <ol style="padding-left:20px;margin:0 0 14px">
         <li>Open <a href="https://github.com/settings/tokens/new?scopes=repo&description=WebBasic" target="_blank" rel="noopener">GitHub > New token</a> (the <b>repo</b> box is already ticked).</li>
         <li>Pick an expiry date, then press <b>Generate token</b>.</li>
@@ -104,22 +105,63 @@
   };
 
   S.authSetup = async function () {
-    const c = GH.authConfig();
-    const node = U.el(`<div>
-      <p>One-click sign-in uses <b>Supabase Auth</b>, so you need no server of your own:</p>
-      <ol style="padding-left:20px">
-        <li>On GitHub: Settings > Developer settings > OAuth Apps > New. Callback URL: <code>https://YOUR-PROJECT.supabase.co/auth/v1/callback</code></li>
-        <li>In Supabase: Authentication > Providers > GitHub. Paste the Client ID and Client secret.</li>
-        <li>In Supabase: Authentication > URL Configuration. Add this page's address: <code>${U.esc(location.origin + location.pathname)}</code></li>
-        <li>Paste your Supabase URL and publishable key below.</li>
+    const mine = U.pref.get('authSupabase', { url: '', key: '' }) || { url: '', key: '' };
+    const site = GH.siteAuthConfig();
+    const here = location.origin + location.pathname;
+    const cb = (u) => (u ? u.replace(/\/$/, '') : 'https://YOUR-PROJECT.supabase.co') + '/auth/v1/callback';
+    const node = U.el(`<div class="auth-guide">
+      <p>"Continue with GitHub" signs people in with one tap. It uses <b>Supabase Auth</b>, so you need no server of your own. Set it up once (about 5 minutes):</p>
+      <ol class="guide">
+        <li><b>Supabase:</b> make a free project at <a href="https://supabase.com/dashboard" target="_blank" rel="noopener">supabase.com</a> (or use one you have). Copy its <b>Project URL</b> and <b>publishable (anon) key</b> from Project Settings &gt; API into the boxes below.</li>
+        <li><b>GitHub:</b> open <a href="https://github.com/settings/applications/new" target="_blank" rel="noopener">New OAuth App</a>.
+          <div class="copyrow"><span>Homepage URL</span><code>${U.esc(here)}</code><button type="button" class="btn sm" data-copy="${U.esc(here)}">Copy</button></div>
+          <div class="copyrow"><span>Callback URL</span><code id="cbUrl">${U.esc(cb(mine.url || site.url))}</code><button type="button" class="btn sm" data-copy-id="cbUrl">Copy</button></div>
+          Press <b>Register application</b>, then <b>Generate a new client secret</b>.</li>
+        <li><b>Supabase:</b> Authentication &gt; Sign In / Providers &gt; <b>GitHub</b>: turn it on and paste the GitHub Client ID and Client secret. The secret stays in Supabase, never in WebBasic.</li>
+        <li><b>Supabase:</b> Authentication &gt; URL Configuration &gt; Redirect URLs: add
+          <div class="copyrow"><code>${U.esc(here)}</code><button type="button" class="btn sm" data-copy="${U.esc(here)}">Copy</button></div></li>
+        <li>Press <b>Check setup</b> below.</li>
       </ol>
-      <div class="field"><label class="lbl" for="auUrl">Supabase URL</label><input id="auUrl" class="fld" value="${U.esc(c.url)}" placeholder="https://xxxx.supabase.co"></div>
-      <div class="field"><label class="lbl" for="auKey">Publishable (anon) key</label><input id="auKey" class="fld" value="${U.esc(c.key)}"></div>
-      <p class="hint">Leave both empty to keep using tokens.</p></div>`);
-    const res = await U.dialog({ title: 'Set up "Continue with GitHub"', node, width: 600, buttons: [{ label: 'Cancel', value: null }, { label: 'Save', primary: true, value: (b) => ({ url: $('#auUrl', b).value.trim(), key: $('#auKey', b).value.trim() }) }] });
+      <div class="field"><label class="lbl" for="auUrl">Supabase Project URL</label><input id="auUrl" class="fld" value="${U.esc(mine.url)}" placeholder="${U.esc(site.url || 'https://xxxx.supabase.co')}" spellcheck="false"></div>
+      <div class="field"><label class="lbl" for="auKey">Publishable (anon) key</label><input id="auKey" class="fld" value="${U.esc(mine.key)}" placeholder="${site.key ? 'Using the key in webbasic.config.js' : 'eyJ... or sb_publishable_...'}" spellcheck="false"></div>
+      <div class="row"><button type="button" class="btn" data-a="check">Check setup</button><span id="auResult" class="small" role="status"></span></div>
+      <details style="margin-top:14px"><summary>One-tap for everyone who opens this WebBasic</summary>
+        <p class="small">These boxes save the setting on this device only. To turn it on for everyone, put the same two values in <code>webbasic.config.js</code> in your WebBasic repo:</p>
+        <pre class="code-view" id="auCfg"></pre>
+        <button type="button" class="btn sm" data-copy-id="auCfg">Copy</button>
+      </details>
+      ${site.url ? '<p class="hint">This copy of WebBasic already has GitHub sign-in set up in webbasic.config.js. Leave the boxes empty to use it.</p>' : '<p class="hint">Leave both boxes empty to keep signing in with a token.</p>'}
+    </div>`);
+    const val = () => ({ url: node.querySelector('#auUrl').value.trim().replace(/\/$/, ''), key: node.querySelector('#auKey').value.trim() });
+    const showCfg = () => {
+      const v = val();
+      node.querySelector('#auCfg').textContent = "window.WEBBASIC_CONFIG = {\n  githubSignIn: {\n    supabaseUrl: '" + (v.url || site.url) + "',\n    supabaseKey: '" + (v.key || site.key) + "'\n  }\n};";
+      node.querySelector('#cbUrl').textContent = cb(v.url || site.url);
+    };
+    showCfg();
+    node.addEventListener('input', showCfg);
+    node.addEventListener('click', async (e) => {
+      const cp = e.target.closest('[data-copy],[data-copy-id]');
+      if (cp) { U.copyText(cp.dataset.copy || node.querySelector('#' + cp.dataset.copyId).textContent); return; }
+      if (e.target.closest('[data-a=check]')) {
+        const out = node.querySelector('#auResult');
+        const v = val();
+        const c = v.url && v.key ? v : site;
+        if (!c.url || !c.key) { out.textContent = 'Fill in the URL and key first.'; out.style.color = 'var(--bad)'; return; }
+        out.textContent = 'Checking…'; out.style.color = '';
+        try {
+          const r = await GH.checkAuthSetup(c);
+          out.textContent = r.github ? 'Ready: Supabase has GitHub sign-in turned on.' : 'Supabase answered, but the GitHub provider is off. Do step 3.';
+          out.style.color = r.github ? 'var(--ok)' : 'var(--warn)';
+        } catch (err) { out.textContent = err.message; out.style.color = 'var(--bad)'; }
+      }
+    });
+    const res = await U.dialog({ title: 'Set up "Continue with GitHub"', node, width: 640, buttons: [{ label: 'Cancel', value: null }, { label: 'Save', primary: true, value: () => val() }] });
     if (!res) return;
+    if ((res.url && !res.key) || (!res.url && res.key)) { U.toast('Fill in both the URL and the key, or leave both empty.', 'bad'); return; }
     GH.setAuthConfig(res);
-    U.toast(res.url ? 'Saved. "Continue with GitHub" now uses Supabase Auth.' : 'Cleared. Sign in with a token.', 'ok');
+    U.toast(GH.oauthReady() ? 'Saved. "Continue with GitHub" now signs in with one tap.' : 'Cleared. Sign in with a token.', 'ok');
+    if ((location.hash || '#signin') === '#signin') App.route();
   };
 
   /* =============== 2. CHOOSE REPO =============== */
@@ -250,23 +292,25 @@
         <a href="#dashboard" class="on" aria-current="page">Dashboard</a>
         <button type="button" data-a="new">New form</button>
         <button type="button" data-go="forms">Forms</button>
+        <button type="button" data-go="reports">Reports</button>
         <button type="button" data-go="data">Data sources</button>
         <button type="button" data-go="github">GitHub sync</button>
         <button type="button" data-go="activity">Activity</button>
         ${p.repo ? '<button type="button" data-a="history">History</button>' : ''}
         <button type="button" data-a="settings">Settings</button>
-        <div class="who" style="margin-top:14px;padding:12px 10px;border-top:1px solid #d6d6d6;display:flex;gap:10px;align-items:center">${avatar()}<span class="small"><b style="display:block">${U.esc(GH.user ? GH.user.login : (GH.signedIn() ? 'Signed in' : 'Offline'))}</b><span class="muted">${p.repo ? U.esc(p.repo.name + ' · ' + (p.repo.branch || 'main')) : 'This device only'}</span></span></div>
+        <button type="button" data-a="darkmode" aria-pressed="${document.documentElement.getAttribute('data-theme') === 'dark'}">Dark mode</button>
+        <div class="who" style="margin-top:14px;padding:12px 10px;border-top:1px solid var(--line);display:flex;gap:10px;align-items:center">${avatar()}<span class="small"><b style="display:block">${U.esc(GH.user ? GH.user.login : (GH.signedIn() ? 'Signed in' : 'Offline'))}</b><span class="muted">${p.repo ? U.esc(p.repo.name + ' · ' + (p.repo.branch || 'main')) : 'This device only'}</span></span></div>
         ${GH.signedIn() ? '<a href="#repo">Switch repo</a>' : '<a href="#signin">Connect GitHub</a>'}
         <button type="button" data-a="signout">${GH.signedIn() ? 'Sign out' : 'Close project'}</button>
       </nav>
       <main class="dash-main">
         <header class="row" style="justify-content:space-between">
           <div><h1 style="margin:0;font-size:30px;font-weight:600">${U.esc(p.name)}</h1><p class="muted" style="margin:4px 0 0">${p.repo ? 'github.com/' + U.esc(p.repo.owner + '/' + p.repo.name) : 'Saved on this device only'} · ${p.forms.length} form${p.forms.length === 1 ? '' : 's'}</p></div>
-          <div class="row"><button type="button" class="btn" data-a="zip">Download zip</button>${p.repo ? '<button type="button" class="btn" data-a="pull">Pull latest</button>' : ''}<button type="button" class="btn primary" data-a="new">New form</button></div>
+          <div class="row"><button type="button" class="btn" data-a="zip">Download zip</button>${p.repo ? '<button type="button" class="btn" data-a="pull">Pull latest</button>' : ''}<button type="button" class="btn" data-a="template">Add a ready-made app</button><button type="button" class="btn primary" data-a="new">New form</button></div>
         </header>
         <section class="stats" aria-label="Summary">
           <div class="card stat"><div class="k">Forms</div><div class="v">${p.forms.length}</div><div class="d muted">${ctrlCount} controls in all</div></div>
-          <div class="card stat"><div class="k">Not on GitHub yet</div><div class="v">${p.repo ? pending : '–'}</div><div class="d" style="color:${pending ? '#7a4a00' : '#0f7b0f'}">${p.repo ? (pending ? 'file' + (pending === 1 ? '' : 's') + ' to push' : 'Everything is pushed') : 'Not connected'}</div></div>
+          <div class="card stat"><div class="k">Not on GitHub yet</div><div class="v">${p.repo ? pending : '–'}</div><div class="d" style="color:${pending ? 'var(--warn)' : 'var(--ok)'}">${p.repo ? (pending ? 'file' + (pending === 1 ? '' : 's') + ' to push' : 'Everything is pushed') : 'Not connected'}</div></div>
           <div class="card stat"><div class="k">Database</div><div class="v" style="font-size:24px;padding:4px 0">${dbName}</div><div class="d muted">${WBGen.isPhpDb(p) ? (WBGen.nativeMode(p) ? 'Native PHP pages' : 'JS + PHP API') : p.db.provider === 'none' ? 'Pick one in Data sources' : 'Straight from the browser'}</div></div>
           <div class="card stat"><div class="k">Images</div><div class="v">${(p.images || []).length}</div><div class="d muted">${U.bytes((p.images || []).reduce((n, i) => n + (i.bytes || 0), 0))}</div></div>
         </section>
@@ -274,10 +318,17 @@
           <section class="card" id="forms" style="flex:999 1 520px" aria-labelledby="forms-h">
             <div class="panel-head" style="padding:16px 18px 0"><h2 id="forms-h" style="margin:0;font-size:18px">Forms</h2><span class="small muted">Each form: ${U.esc(WBGen.folder(p))}Name${ext}, .css, .js</span></div>
             ${p.forms.length ? `<div class="tbl-wrap" style="margin-top:10px"><table class="tbl"><thead><tr><th scope="col" style="width:32%">Form</th><th scope="col" style="width:16%">Controls</th><th scope="col" style="width:20%">Edited</th><th scope="col" style="width:32%"><span class="sr">Actions</span></th></tr></thead><tbody>
-              ${p.forms.map((f) => '<tr><th scope="row" style="text-align:left;padding:10px 12px;border-bottom:1px solid #eee"><a href="#editor/' + f.id + '" style="font-weight:600">' + U.esc(f.name) + '</a><div class="small muted" style="font-weight:400">' + U.esc(f.title || '') + '</div></th><td>' + f.controls.length + '</td><td class="muted">' + U.timeAgo(f.updatedAt || p.updatedAt) + '</td><td><div class="acts"><a class="btn sm primary" href="#editor/' + f.id + '">Open</a><button type="button" class="btn sm" data-f="rename" data-id="' + f.id + '">Rename</button><button type="button" class="btn sm" data-f="dup" data-id="' + f.id + '">Duplicate</button><button type="button" class="btn sm" data-f="del" data-id="' + f.id + '">Delete</button></div></td></tr>').join('')}
+              ${p.forms.map((f) => '<tr><th scope="row" style="text-align:left;padding:10px 12px;border-bottom:1px solid var(--line)"><a href="#editor/' + f.id + '" style="font-weight:600">' + U.esc(f.name) + '</a><div class="small muted" style="font-weight:400">' + U.esc(f.title || '') + '</div></th><td>' + f.controls.length + '</td><td class="muted">' + U.timeAgo(f.updatedAt || p.updatedAt) + '</td><td><div class="acts"><a class="btn sm primary" href="#editor/' + f.id + '">Open</a><button type="button" class="btn sm" data-f="rename" data-id="' + f.id + '">Rename</button><button type="button" class="btn sm" data-f="dup" data-id="' + f.id + '">Duplicate</button><button type="button" class="btn sm" data-f="del" data-id="' + f.id + '">Delete</button></div></td></tr>').join('')}
             </tbody></table></div>` : '<p class="empty">No forms yet. <button type="button" class="btn primary sm" data-a="new">Make your first form</button></p>'}
           </section>
           <section class="card panel" id="github" style="flex:1 1 300px" aria-labelledby="gh-h"></section>
+        </div>
+        <div class="panels">
+          <section class="card panel" id="reports" style="flex:1 1 100%" aria-labelledby="rp-h"><div class="panel-head"><h2 id="rp-h">Reports</h2><button type="button" class="btn sm" data-a="newreport">New report</button></div>
+            ${(p.reports || []).length ? '<div class="tbl-wrap"><table class="tbl"><thead><tr><th scope="col">Report</th><th scope="col">Table</th><th scope="col">Paper</th><th scope="col"><span class="sr">Actions</span></th></tr></thead><tbody>' +
+              p.reports.map((r) => '<tr><th scope="row" style="text-align:left;padding:10px 12px;border-bottom:1px solid var(--line)"><a href="#report/' + r.id + '" style="font-weight:600">' + U.esc(r.name) + '</a><div class="small muted" style="font-weight:400">' + U.esc(r.title || '') + '</div></th><td>' + U.esc(r.table || '(from code)') + '</td><td class="muted">' + U.esc(r.paper === 'Receipt' ? 'Receipt' : r.paper + (r.landscape ? ' landscape' : '')) + '</td><td><div class="acts"><a class="btn sm primary" href="#report/' + r.id + '">Design</a></div></td></tr>').join('') + '</tbody></table></div>'
+              : '<p class="muted" style="margin:0">Printable lists, summaries and receipts with headers, groups and totals. Print them from a button or with <code>Report.show(\'Name\')</code>.</p>'}
+          </section>
         </div>
         <div class="panels">
           <section class="card panel" id="data" style="flex:1 1 420px" aria-labelledby="db-h"><div class="panel-head"><h2 id="db-h">Data sources</h2></div><div id="dbBox"></div></section>
@@ -296,11 +347,14 @@
       if (!b) return;
       const a = b.dataset.a;
       if (a === 'new') { const f = await WBEditor.newFormDialog(); if (f) App.go('#editor/' + f.id); }
+      if (a === 'template') { if (await WBTemplates.dialog()) App.route(); }
+      if (a === 'newreport') { const r = await WBReports.create(); if (r) App.go('#report/' + r.id); }
       if (a === 'zip') App.exportZip();
       if (a === 'pull') App.pull();
       if (a === 'push') App.pushDialog();
       if (a === 'pages') App.enablePages();
       if (a === 'settings') App.settings();
+      if (a === 'darkmode') { App.setAppTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'); b.setAttribute('aria-pressed', String(document.documentElement.getAttribute('data-theme') === 'dark')); }
       if (a === 'history') App.history();
       if (a === 'signout') {
         if (GH.signedIn()) { if (!(await U.confirm('Sign out', 'Sign out of GitHub on this device? Your projects stay saved here.', 'Sign out'))) return; await GH.signOut(); }
@@ -322,9 +376,9 @@
         <div><div class="muted">Last push</div><b>${U.timeAgo(p.sync.lastPushAt)}</b></div>
         <div><div class="muted">GitHub Pages</div>${r.pagesUrl ? '<a href="' + U.esc(r.pagesUrl) + '" target="_blank" rel="noopener">Open site</a>' : '<button type="button" class="btn sm" data-a="pages">Turn on</button>'}</div>
       </div>
-      <div style="background:#f7f7f7;border-radius:6px;padding:10px 12px;font-size:13px;margin-bottom:12px">
+      <div style="background:var(--panel2);border-radius:6px;padding:10px 12px;font-size:13px;margin-bottom:12px">
         <b>${pending ? pending + ' file' + (pending === 1 ? '' : 's') + ' waiting to push' : 'Everything is on GitHub'}</b>
-        ${ch.changed.slice(0, 6).map((f) => '<div class="muted" style="overflow-wrap:anywhere">' + U.esc(f.path) + '</div>').join('')}${ch.deletes.slice(0, 3).map((x) => '<div style="color:#a4262c">removed ' + U.esc(x) + '</div>').join('')}${pending > 9 ? '<div class="muted">and more…</div>' : ''}
+        ${ch.changed.slice(0, 6).map((f) => '<div class="muted" style="overflow-wrap:anywhere">' + U.esc(f.path) + '</div>').join('')}${ch.deletes.slice(0, 3).map((x) => '<div style="color:var(--bad)">removed ' + U.esc(x) + '</div>').join('')}${pending > 9 ? '<div class="muted">and more…</div>' : ''}
       </div>
       <div class="row"><button type="button" class="btn primary" data-a="push" ${pending ? '' : 'disabled'}>Save to GitHub</button><button type="button" class="btn" data-a="pull">Pull latest</button><button type="button" class="btn" data-a="history">History</button></div>`;
   }

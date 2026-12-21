@@ -1,6 +1,6 @@
 /* WebBasic service worker: keeps the app working offline.
    Bump VERSION whenever app files change so users get the new version. */
-const VERSION = 'webbasic-v2.1.0';
+const VERSION = 'webbasic-v2.2.0';
 const RUN = 'webbasic-run'; /* files for Run in a browser tab, written by js/run.js */
 const FILES = [
   './',
@@ -23,6 +23,7 @@ const FILES = [
   'vendor/codemirror/matchbrackets.js',
   'vendor/codemirror/active-line.js',
   'vendor/codemirror/comment.js',
+  'webbasic.config.js',
   'js/util.js',
   'js/controls.js',
   'js/layoutmodel.js',
@@ -37,6 +38,12 @@ const FILES = [
   'js/codeeditor.js',
   'js/wizard.js',
   'js/run.js',
+  'js/touch.js',
+  'js/report.js',
+  'js/reports.js',
+  'js/templates.js',
+  'js/qr.js',
+  'vendor/qrcode.js',
   'js/screens.js',
   'js/app.js',
   'icons/icon-192.png',

@@ -47,6 +47,16 @@
     out.images = (p.images || []).filter((i) => i && i.name);
     out.forms = (p.forms || []).map(Store.normalizeForm);
     out.auth = Object.assign({ loginForm: 'LoginForm', allowSignUp: false, protectApi: true }, p.auth || {});
+    out.theme = ['classic', 'win11', 'dark'].indexOf(p.theme) >= 0 ? p.theme : 'classic';
+    out.currency = typeof p.currency === 'string' ? p.currency : '';
+    out.extraTables = p.extraTables && typeof p.extraTables === 'object' ? p.extraTables : {};
+    out.reports = (Array.isArray(p.reports) ? p.reports : []).map(Store.normalizeReport);
+    return out;
+  };
+
+  Store.normalizeReport = function (r) {
+    const out = Object.assign({ id: U.uid(), name: 'Report1', title: 'Report', subtitle: '', table: '', columns: [], groupBy: '', sortBy: '', sortDesc: false, paper: 'A4', landscape: false, footer: '', showDate: true, currency: '' }, r || {});
+    out.columns = (out.columns || []).filter((c) => c && c.field).map((c) => Object.assign({ field: '', label: '', align: '', format: 'text', total: false }, c));
     return out;
   };
 

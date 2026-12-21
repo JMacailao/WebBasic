@@ -50,6 +50,30 @@ It's plain HTML, CSS and JavaScript with no build step. It runs from GitHub Page
   - PHP sessions for MariaDB and XAMPP; the first account becomes admin
   - Browser only: any email works, for testing
 
+**Ready-made apps.** Start a project (or use *Add a ready-made app* on the dashboard) from a template, each with a sign-in form, a main menu, roles, tables and reports:
+- **Point of Sale:** products, categories, a cash register with a printed receipt, and sales history
+- **Inventory:** products, categories, suppliers, stock in and out, low-stock list and stock report
+- **Payroll:** employees, pay computation (days x rate - deductions), payslip and payroll report
+- **Attendance:** time clock with Time in / Time out, attendance log and report
+
+**Validation without code.** In Properties > Validation: *Required*, *Must be* (email, phone, number, whole number, date, web address or your own pattern), *Min* / *Max* (length, or value for numbers and dates; `today` works for dates) and your own *Error message*. `Form.save()` stops and marks wrong fields in red with a hint under each one. `Form.validate()` checks without saving. Native PHP pages check before they post.
+
+**Lookups and master-detail**
+- ComboBox or ListBox **ListSource** `categories.name` fills the list from a table. **ValueMember** `id` saves the row id instead of the text.
+- DataGridView **Master** `dgvCustomers` + **DetailKey** `customer_id`: picking a customer shows only their rows. A ComboBox can be the master too.
+
+**Print and export**
+- DataGridView **Show Print, CSV and Excel buttons**, or in code `dgv.exportCsv()`, `dgv.exportExcel()` (a real .xlsx) and `dgv.print()`
+- Button **Action** `print` prints the form; `report` prints a report. The print window also offers Save as PDF.
+
+**Reports.** Dashboard > Reports > New report: title, subtitle, table, columns with formats (number, money, date, yes/no), group by with subtotals, totals, sort, A4, Letter or 80 mm receipt paper, landscape, footer. Live preview with sample data or the data saved in this browser. In code: `Report.show('SalesReport')`, `Report.print('Receipt', rows, { customer: 'Ana' })`. Use `{date}`, `{count}`, `{total:column}` and your own `{values}` in titles and footers.
+
+**Themes.** Classic Windows, Windows 11 or Dark for the app you make (designer toolbar). Your own colors still win.
+
+**Open on your phone.** The *Phone* button shows a QR code for your GitHub Pages link, or for your computer's network address when the app runs on XAMPP.
+
+**WebBasic on phones and in the dark.** Settings > Appearance: Light, Dark or Match my device (also *Dark mode* on the dashboard). In the designer: pinch to zoom, one finger on an empty spot to scroll, press and hold a control (or right-click) for a menu with Write code, Copy, Duplicate, Bring to front, Delete and more.
+
 **Images.** Upload once and reuse anywhere. Big photos are shrunk and saved as WebP.
 
 **GitHub**
@@ -76,11 +100,7 @@ Opening `index.html` by double-clicking also works, but installing as an app and
 
 The token stays in that browser only (local storage), so use WebBasic on your own device, and use **Sign out** to remove it.
 
-**Later: one-click "Continue with GitHub"** through Supabase Auth, with no server of your own:
-1. On GitHub: Settings > Developer settings > OAuth Apps > New. Callback URL: `https://YOUR-PROJECT.supabase.co/auth/v1/callback`
-2. In Supabase: Authentication > Providers > GitHub. Paste the Client ID and secret.
-3. In Supabase: Authentication > URL Configuration. Add your WebBasic address, for example `https://jmacailao.github.io/WebBasic/`.
-4. In WebBasic, on the sign-in screen, choose **Set up "Continue with GitHub"** and paste the Supabase URL and publishable key.
+**One-tap "Continue with GitHub"** through Supabase Auth, with no server of your own. On the sign-in screen choose **Set up "Continue with GitHub"**: it walks you through the GitHub OAuth App and the Supabase GitHub provider, gives you the addresses to copy, and **Check setup** tells you when it works. Saved there, it works on that device. To turn it on for everyone who opens your WebBasic, put the Supabase URL and publishable key in `webbasic.config.js` (the setup screen shows the exact lines). The GitHub client secret stays in Supabase only.
 
 You can also choose **Work offline**. Projects are then saved in the browser, and you can download a zip at any time.
 
@@ -120,9 +140,11 @@ function dgvCustomers_CellClick(sender, e) {
 ```
 
 - **Controls:** `.text`, `.value`, `.checked`, `.items`, `.selectedIndex`, `.enabled`, `.visible`, `.backColor`, `.foreColor`, `.opacity`, `.image`, `.focus()`
-- **Grid:** `.dataSource`, `.addRow()`, `.clearRows()`, `.selectedRow`
-- **Data:** `data.list`, `data.get`, `data.insert`, `data.update`, `data.remove`
-- **Form:** `Form.getRecord`, `Form.setRecord`, `Form.save`, `Form.remove`, `Form.clear`, `Form.title`, `Form.close()`
+- **Grid:** `.dataSource`, `.addRow()`, `.removeRow(i)`, `.clearRows()`, `.selectedRow`, `.sum('amount')`, `.exportCsv()`, `.exportExcel()`, `.print()`
+- **Lists:** `.selectedValue`, `.loadItems()` (ListSource)
+- **Data:** `data.list`, `data.get`, `data.where(table, column, value)`, `data.insert`, `data.update`, `data.remove`
+- **Form:** `Form.getRecord`, `Form.setRecord`, `Form.save`, `Form.validate`, `Form.remove`, `Form.clear`, `Form.print()`, `Form.title`, `Form.close()`
+- **Reports:** `Report.show(name, rows, values)`, `Report.print(name, rows, values)`
 - **MessageBox:** `MessageBox.show(text, title)`, `MessageBox.confirm(text, title)`
 - **Forms:** `Form.open(name, args)`, `Form.args`
 - **Sign-in:** `auth.signIn(email, password)`, `auth.signUp(email, password)`, `auth.signOut()`, `auth.user`, `auth.role`, `auth.require(['admin'])`
@@ -143,7 +165,12 @@ js/controls.js      control types, properties, events
 js/layoutmodel.js   containers, Anchor and Dock
 js/codeeditor.js    code editor setup and autocomplete
 js/wizard.js        new form templates and Form from a table
+js/templates.js     ready-made apps: POS, Inventory, Payroll, Attendance
 js/run.js           Run: serves the project to a real browser tab, live reload
+js/report.js        draws a report (also copied into exported projects)
+js/reports.js       the report designer
+js/qr.js            Phone: QR code for your app
+js/touch.js         pinch to zoom and press-and-hold menu
 js/runtime.js       the runtime shipped to every exported project as common.js
 js/generate.js      turns a project into HTML, CSS, JS, PHP and config files
 js/store.js         project data, autosave, undo/redo
@@ -154,7 +181,9 @@ js/panels.js        toolbox, files, images, data, properties, events, code
 js/screens.js       sign in, choose repo, dashboard
 js/app.js           routes and shared actions
 sw.js, manifest.json  offline and install support; sw.js also serves run/
+webbasic.config.js    site settings: one-tap GitHub sign-in for everyone
 vendor/jszip.min.js   zip export (MIT, see vendor/jszip-LICENSE.md)
+vendor/qrcode.js      QR codes (MIT, Kazuhiko Arase)
 vendor/codemirror/    code editor (MIT, see vendor/codemirror/LICENSE)
 ```
 
