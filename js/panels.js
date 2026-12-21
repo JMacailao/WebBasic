@@ -539,7 +539,7 @@
       list = [['', '(the first tab control)']].concat(f.controls.filter((k) => k.type === 'TabControl').map((k) => [k.name, k.name]));
     } else if (a === 'copy') {
       list = [['', '(pick one)']].concat(f.controls.filter((k) => k !== c && !C.TYPES[k.type].nonVisual && !C.TYPES[k.type].container).map((k) => [k.name, k.name + ' (' + (C.TYPES[k.type].label || k.type) + ')']));
-    } else if (a === 'open') {
+    } else if (a === 'open' || a === 'openpop' || a === 'openin') {
       list = [['', '(pick a page)']].concat(Store.project.forms.filter((x) => x !== f).map((x) => [x.name, x.name + (x.title && x.title !== x.name ? ' (' + x.title + ')' : '')]));
     } else if (a === 'new' || a === 'save' || a === 'delete') {
       const ts = [];
@@ -561,9 +561,11 @@
     const layout = C.TYPES[prim.type].nonVisual ? [] : [P('x', 'X', 'Layout', 'number'), P('y', 'Y', 'Layout', 'number'), P('w', 'Width', 'Layout', 'number', { min: 8 }), P('h', 'Height', 'Layout', 'number', { min: 8 })];
     defs = head.concat(defs.filter((d) => d.group === 'Appearance'), layout, defs.filter((d) => d.group !== 'Appearance'));
     defs = defs.map((d) => (d.type === 'target' ? Object.assign({}, d, { type: 'select', options: targetOptions(prim) })
+      : d.type === 'inside' ? Object.assign({}, d, { type: 'select', options: [['', '(pick a panel or div)']].concat(Ed.form.controls.filter((k) => k !== prim && C.TYPES[k.type].container && !C.TYPES[k.type].tabs).map((k) => [k.name, k.name + ' (' + (C.TYPES[k.type].label || k.type) + ')'])).concat(prim.props[d.key] && !Ed.form.controls.some((k) => k.name === prim.props[d.key]) ? [[prim.props[d.key], prim.props[d.key] + ' (not found)']] : []) })
+      : d.type === 'pagepick' ? Object.assign({}, d, { type: 'select', options: [['', '(none)']].concat(Store.project.forms.filter((x) => x !== Ed.form).map((x) => [x.name, x.name + (x.title && x.title !== x.name ? ' (' + x.title + ')' : '')])).concat(prim.props[d.key] && !Store.project.forms.some((x) => x.name === prim.props[d.key]) ? [[prim.props[d.key], prim.props[d.key] + ' (not found)']] : []) })
       : d.type === 'gridpick' ? Object.assign({}, d, { type: 'select', options: [['', '(none)']].concat(Ed.form.controls.filter((k) => k.type === 'DataGridView').map((k) => [k.name, k.name])).concat(prim.props[d.key] && !Ed.form.controls.some((k) => k.name === prim.props[d.key]) ? [[prim.props[d.key], prim.props[d.key] + ' (not found)']] : []) })
       : d))
-      .filter((d) => !(d.key === 'report' && prim.props.action !== 'report') && !(d.key === 'mailTo' && prim.props.action !== 'email'));
+      .filter((d) => !(d.key === 'report' && prim.props.action !== 'report') && !(d.key === 'mailTo' && prim.props.action !== 'email') && !(d.key === 'inside' && prim.props.action !== 'openin'));
     const get = (d) => (d.key === 'name' || d.key === 'locked' || d.key === 'x' || d.key === 'y' || d.key === 'w' || d.key === 'h') ? prim[d.key] : prim.props[d.key];
     grid.innerHTML = rowsHtml(defs, get, 'cp');
     bindRows(grid, defs, 'cp', (d, el) => {

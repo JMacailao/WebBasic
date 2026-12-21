@@ -433,6 +433,25 @@ dialog.wb-tag::backdrop{background:rgba(0,0,0,.35)}
 .wb-popup-x{position:absolute;top:4px;right:4px;z-index:5;width:30px;height:30px;padding:0;border:0;border-radius:6px;background:transparent;color:inherit;font-size:15px;line-height:30px;cursor:pointer;opacity:.7}
 .wb-popup-x:hover{opacity:1;background:rgba(127,127,127,.18)}.wb-popup-x:focus-visible{outline:2px solid #0078d7;opacity:1}
 body.wb-popup-open{overflow:hidden}
+/* Open a page as a pop-up: the other page in a box over this one */
+.wb-pagepop-bg{position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:1002;background:rgba(0,0,0,.42);display:flex;align-items:center;justify-content:center}
+.wb-pagepop-box{position:relative;background:#fff;border-radius:8px;box-shadow:0 16px 48px rgba(0,0,0,.28);overflow:hidden;max-width:calc(100vw - 24px);max-height:calc(100vh - 24px)}
+.wb-theme-dark .wb-pagepop-box{background:#2b2b2b}
+.wb-pagepop-box iframe{display:block;border:0;width:min(720px,calc(100vw - 24px));height:120px;max-height:calc(100vh - 24px);background:transparent}
+.wb-pagepop-box .wb-popup-x{z-index:6}
+.wb-pagepop-box.wb-loading iframe{opacity:0}
+/* The page inside such a pop-up: no menu bar, no outside space, no scaling */
+html.wb-in-pagepop,html.wb-in-pagepop body{height:auto!important;min-height:0!important;overflow:auto!important}
+html.wb-in-pagepop body{margin:0!important}
+html.wb-in-pagepop .wb-site-head,html.wb-in-pagepop .wb-site-foot{display:none!important}
+html.wb-in-pagepop .wb-site-main{padding:0!important;min-height:0!important;max-width:none!important}
+html.wb-in-pagepop .wb-form{margin:0 auto!important;zoom:1!important;box-shadow:none!important}
+html.wb-in-pagein,html.wb-in-pagein body{overflow:hidden!important}
+/* Show a page inside a panel or div: it is shrunk or grown to fit the box */
+.wb-pagein{position:absolute;top:0;left:0;border:0;transform-origin:0 0;z-index:5;visibility:hidden;background:transparent}
+.wb-has-page{overflow:hidden}
+.wb-has-page::after{content:"";position:absolute;left:0;top:0;right:0;bottom:0;box-shadow:inherit;border-radius:inherit;pointer-events:none;z-index:6}
+@media (max-width:600px){.wb-client .wb-has-page.wb-has-page{position:relative!important;left:auto!important;top:auto!important;height:var(--wb-page-h,auto)!important;min-height:60px!important}}
 @media (max-width:600px){.wb-client .wb-popup.wb-popup{width:calc(100vw - 24px)!important;height:fit-content!important;max-height:calc(100vh - 24px);padding:44px 16px 16px;box-sizing:border-box}}
 /* Short notices, like Saved. */
 .wb-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:2000;padding:10px 18px;border-radius:8px;background:#1f1f1f;color:#fff;font:14px "Segoe UI",system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.25);transition:opacity .3s}
@@ -615,7 +634,7 @@ body.wb-popup-open{overflow:hidden}
         S('.wb-grid tr.wb-sel td') + '{background:' + tint + '}',
         S('.wb-grid-pager button[aria-current]') + '{background:' + b + ';border-color:' + b + ';color:' + on + '}',
         S('.wb-tabhead [aria-selected="true"]') + '{box-shadow:inset 0 -2px 0 ' + b + '}',
-        S('.wb-popup') + '{border-top:4px solid ' + b + '}',
+        S('.wb-popup,.wb-pagepop-box') + '{border-top:4px solid ' + b + '}',
         S('.wb-gal-dots button[aria-current]') + '{background:' + b + '}'
       );
     }
@@ -1253,7 +1272,7 @@ ${isPhpDb(p) ? 'PHP files need a PHP server (XAMPP or a PHP host). GitHub Pages 
     const extra = { ext: '.html', loginForm: auth(p).loginForm, allowSignUp: true, currency: p.currency || '' };
     const cfg = (live ? configJs(p) : 'window.WB_CONFIG = { provider: "local" };') +
       '\nwindow.WB_CONFIG = Object.assign(window.WB_CONFIG || {}, ' + JSON.stringify(extra) + ');' +
-      '\nwindow.WB_PREVIEW = true; window.WB_PREVIEW_USER = ' + JSON.stringify(opts.user || null) + '; window.WB_ARGS = ' + JSON.stringify(opts.args || null) + ';';
+      '\nwindow.WB_PREVIEW = true; window.WB_PREVIEW_USER = ' + JSON.stringify(opts.user || null) + '; window.WB_ARGS = ' + JSON.stringify(opts.args || null) + ';' + (opts.popup ? ' window.WB_IN_POP = ' + JSON.stringify(String(opts.popup)) + ';' : '');
     const cdn = live ? cdnFor(p, prov) : '';
     const js = formJs(f).replace(/<\/script/gi, '<\\/script');
     return `<!DOCTYPE html><html lang="${langOf(f)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(f.title || f.name)}</title>${headExtras(f)}${headScripts(f)}

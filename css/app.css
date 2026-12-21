@@ -402,3 +402,5 @@ html[data-theme="dark"] .tool svg{opacity:.9}
 .ce-table .ce-act{white-space:nowrap;width:1%}
 .ce-table .icon-btn{width:26px;height:26px;padding:0}
 .ce-cells tbody th{width:1%;white-space:nowrap}
+/* A panel or div that shows another page (Show a page inside) */
+.ed-stage [data-page-in]::after{content:"\1F4C4  Shows the page " attr(data-page-in);position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:8px;box-sizing:border-box;background:repeating-linear-gradient(135deg,rgba(0,120,215,.05) 0 10px,rgba(0,120,215,.1) 10px 20px);color:#2b5f8f;font:600 12px/1.3 "Segoe UI",system-ui,sans-serif;pointer-events:none;border:1px dashed rgba(0,120,215,.45)}
