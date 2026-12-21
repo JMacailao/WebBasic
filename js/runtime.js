@@ -1421,7 +1421,12 @@ function WBRuntime() {
     if (IN_POP) return null;
     try {
       var a = JSON.parse(sessionStorage.getItem('wb-args') || 'null');
-      if (a && a.name === name) return a.args;
+      /* Used once: opening the page again later starts it plain; Reload and Back keep what it was opened with */
+      if (a && a.name === name) {
+        var nav = window.performance && performance.getEntriesByType ? (performance.getEntriesByType('navigation')[0] || {}).type : '';
+        if (!a.used) { a.used = true; sessionStorage.setItem('wb-args', JSON.stringify(a)); return a.args; }
+        if (nav === 'reload' || nav === 'back_forward') return a.args;
+      }
     } catch (e) { /* ignore */ }
     var q = {};
     location.search.replace(/^\?/, '').split('&').filter(Boolean).forEach(function (kv) { var p = kv.split('='); q[decodeURIComponent(p[0])] = decodeURIComponent(p[1] || ''); });
@@ -1571,6 +1576,11 @@ function WBRuntime() {
     Array.prototype.forEach.call(el.querySelectorAll('[data-show-page]'), function (h) {
       try { pageIn(h, h.getAttribute('data-show-page')); } catch (e) { report(e); }
     });
+    /* Opened by "Open a page inside a div on another page": show that page in that box */
+    if (f.args && f.args.showIn && f.args.showPage && /^[A-Za-z_]\w*$/.test(f.args.showPage)) {
+      var inBox = document.getElementById(f.args.showIn);
+      if (inBox) { if (!isShown(inBox)) setVisible(inBox, true); try { pageIn(inBox, f.args.showPage); } catch (e) { report(e); } }
+    }
     document.addEventListener('wb-pagepop-saved', function (e) {
       var t = e.detail && e.detail.table;
       if (t) { reloadGrids(t).catch(report); return; }
@@ -1649,6 +1659,13 @@ function WBRuntime() {
         if (!host) return Promise.reject(new Error('When clicked: pick the panel or div to show the page in (Properties > Inside which panel or div).'));
         if (!isShown(host)) setVisible(host, true);
         return pageIn(host, target);
+      }
+      if (a === 'gotoin') {
+        var inner = b.getAttribute('data-inner-page') || '', box = b.getAttribute('data-inside') || '';
+        if (!target || !box || !inner) return Promise.reject(new Error('When clicked: pick the page to go to, the panel or div on it, and the page to show inside (Properties > When clicked).'));
+        if (target === name && document.getElementById(box)) return pageIn(document.getElementById(box), inner);
+        openForm(target, { showIn: box, showPage: inner });
+        return Promise.resolve();
       }
       if (a === 'openpop') {
         if (!target) return Promise.reject(new Error('When clicked: pick the page to open as a pop-up (Properties > Which one).'));

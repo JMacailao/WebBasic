@@ -4,7 +4,7 @@
   'use strict';
   const C = window.WBControls;
   const NEEDS_CONTROL = ['show', 'hide', 'toggle', 'copy'];
-  const NAMES = { show: 'Show', hide: 'Hide', toggle: 'Show or hide', copy: 'Copy', open: 'Open a page', openpop: 'Open a page as a pop-up', openin: 'Open a page inside', email: 'Send by email', refresh: 'Refresh a list', nexttab: 'Next tab', prevtab: 'Previous tab', new: 'New record', save: 'Save', delete: 'Delete', close: 'Close' };
+  const NAMES = { show: 'Show', hide: 'Hide', toggle: 'Show or hide', copy: 'Copy', open: 'Open a page', openpop: 'Open a page as a pop-up', openin: 'Open a page inside', gotoin: 'Open a page inside a div on another page', email: 'Send by email', refresh: 'Refresh a list', nexttab: 'Next tab', prevtab: 'Previous tab', new: 'New record', save: 'Save', delete: 'Delete', close: 'Close' };
 
   function rgb(color) {
     const s = new Option().style;
@@ -43,12 +43,19 @@
         /* When clicked */
         if (a !== 'none' && NAMES[a]) {
           if (NEEDS_CONTROL.indexOf(a) >= 0 && !t) put('error', c, 'When clicked is "' + NAMES[a] + '" but Which one is empty.');
-          if ((a === 'open' || a === 'openpop' || a === 'openin') && !t) put('error', c, 'When clicked is "' + NAMES[a] + '" but no page is picked.');
-          if (t && (a === 'open' || a === 'openpop' || a === 'openin') && !p.forms.some((x) => x.name === t)) put('error', c, 'Opens the page ' + t + ', but there is no page with that name.');
+          if ((a === 'open' || a === 'openpop' || a === 'openin' || a === 'gotoin') && !t) put('error', c, 'When clicked is "' + NAMES[a] + '" but no page is picked.');
+          if (t && (a === 'open' || a === 'openpop' || a === 'openin' || a === 'gotoin') && !p.forms.some((x) => x.name === t)) put('error', c, 'Opens the page ' + t + ', but there is no page with that name.');
           if (t && a === 'openpop' && t === f.name) put('warn', c, 'Opens this same page as a pop-up.');
           if (a === 'openin' && !pr.inside) put('error', c, 'Open a page inside: pick the panel or div in "Inside which panel or div".');
           if (a === 'openin' && pr.inside && names.indexOf(pr.inside) < 0) put('error', c, 'Shows a page inside ' + pr.inside + ', which is not on this page.');
-          if (t && a !== 'open' && a !== 'openpop' && a !== 'openin' && ['new', 'save', 'delete'].indexOf(a) < 0 && names.indexOf(t) < 0) put('error', c, 'When clicked points to ' + t + ', which is not on this page.');
+          if (a === 'gotoin') {
+            const tf = p.forms.find((x) => x.name === t);
+            if (!pr.inside) put('error', c, 'Open a page inside a div on another page: pick the panel or div.');
+            else if (tf && !tf.controls.some((k) => k.name === pr.inside)) put('error', c, 'The page ' + t + ' has no panel or div named ' + pr.inside + '.');
+            if (!pr.innerPage) put('error', c, 'Open a page inside a div on another page: pick which page to show in it.');
+            else if (!p.forms.some((x) => x.name === pr.innerPage)) put('error', c, 'Shows the page ' + pr.innerPage + ', but there is no page with that name.');
+          }
+          if (t && a !== 'open' && a !== 'openpop' && a !== 'openin' && a !== 'gotoin' && ['new', 'save', 'delete'].indexOf(a) < 0 && names.indexOf(t) < 0) put('error', c, 'When clicked points to ' + t + ', which is not on this page.');
           if (t && a === 'new' && names.indexOf(t) < 0 && !f.controls.some((k) => String(k.props.dataField || '').split('.')[0] === t)) put('error', c, 'New record points to ' + t + ', which is not on this page.');
           if ((a === 'save' || a === 'delete' || a === 'new') && !hasBoxes) put('warn', c, NAMES[a] + ' needs boxes with a DataField (like customers.name) on this page.');
           if (a === 'email' && (!pr.mailTo || /you@example\.com/i.test(pr.mailTo))) put('warn', c, 'Send by email: put your email address in "Send to".');

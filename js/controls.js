@@ -42,7 +42,7 @@
     P('valueMember', 'ValueMember (column to save)', 'Data', 'text', { hint: 'Empty = save the shown text. id = save the row id' })
   ];
   /* When clicked: what a button does without code. Which one: a control, a page or a table, by the action. */
-  const ACTIONS = [['none', '(nothing: use code)'], ['show', 'Show a control or panel'], ['hide', 'Hide a control or panel'], ['toggle', 'Show or hide (each click)'], ['open', 'Open a page'], ['openpop', 'Open a page as a pop-up'], ['openin', 'Open a page inside a panel or div'], ['back', 'Go back to the last page'],
+  const ACTIONS = [['none', '(nothing: use code)'], ['show', 'Show a control or panel'], ['hide', 'Hide a control or panel'], ['toggle', 'Show or hide (each click)'], ['open', 'Open a page'], ['openpop', 'Open a page as a pop-up'], ['openin', 'Open a page inside a panel or div'], ['gotoin', 'Open a page inside a div on another page'], ['back', 'Go back to the last page'],
     ['new', 'New record (clear the boxes)'], ['save', 'Save the record'], ['delete', 'Delete the record'], ['refresh', 'Refresh a list'], ['close', 'Close the pop-up it is in'],
     ['nexttab', 'Next tab'], ['prevtab', 'Previous tab'], ['copy', 'Copy the text of a control'], ['email', 'Send the boxes by email'], ['signout', 'Sign out'],
     ['print', 'Print this page'], ['report', 'Print a report'], ['submit', 'Submit (PHP pages)'], ['reset', 'Clear the boxes (no checks)']];
@@ -51,6 +51,7 @@
   const WHEN_SHORT = P('action', 'When clicked', 'When clicked', 'select', { options: ACT_LABEL });
   const TARGET = P('target', 'Which one', 'When clicked', 'target', { hint: 'The control, page or table the action is for' });
   const INSIDE = P('inside', 'Inside which panel or div', 'When clicked', 'inside', { hint: 'For Open a page inside: the box the page shows in. It is sized to fit' });
+  const INNERPAGE = P('innerPage', 'Show which page in it', 'When clicked', 'anypage', { hint: 'The page that shows inside that panel or div' });
   const SHOWPAGE = P('showPage', 'Show a page inside', 'Page inside', 'pagepick', { hint: 'That page shows inside this box, sized to fit. A button with When clicked = Open a page inside can change it' });
   const MAILTO = P('mailTo', 'Send to (email address)', 'When clicked', 'text', { hint: 'For Send the boxes by email, for example orders@myshop.com' });
   const PROPS = {
@@ -77,8 +78,8 @@
       P('tooltip', 'ToolTip', 'Behavior', 'text'),
       P('dataField', 'DataField', 'Data', 'text', { hint: 'table.column, for example customers.name' })
     ],
-    Button: [P('hoverBackColor', 'Hover BackColor', 'Appearance', 'color', { hint: 'Color when the mouse is over it' }), P('hoverForeColor', 'Hover ForeColor (text)', 'Appearance', 'color'), WHEN, TARGET, INSIDE, MAILTO, P('report', 'Report to print', 'When clicked', 'text', { hint: 'Report name, for example SalesReport' })],
-    Label: [P('hoverBackColor', 'Hover BackColor', 'Appearance', 'color', { hint: 'Color when the mouse is over it' }), P('hoverForeColor', 'Hover ForeColor (text)', 'Appearance', 'color'), P('textAlign', 'TextAlign', 'Appearance', 'select', { options: ['left', 'center', 'right'] }), WHEN_SHORT, TARGET, INSIDE, MAILTO],
+    Button: [P('hoverBackColor', 'Hover BackColor', 'Appearance', 'color', { hint: 'Color when the mouse is over it' }), P('hoverForeColor', 'Hover ForeColor (text)', 'Appearance', 'color'), WHEN, TARGET, INSIDE, INNERPAGE, MAILTO, P('report', 'Report to print', 'When clicked', 'text', { hint: 'Report name, for example SalesReport' })],
+    Label: [P('hoverBackColor', 'Hover BackColor', 'Appearance', 'color', { hint: 'Color when the mouse is over it' }), P('hoverForeColor', 'Hover ForeColor (text)', 'Appearance', 'color'), P('textAlign', 'TextAlign', 'Appearance', 'select', { options: ['left', 'center', 'right'] }), WHEN_SHORT, TARGET, INSIDE, INNERPAGE, MAILTO],
     TextBox: [P('hoverBackColor', 'Hover BackColor', 'Appearance', 'color', { hint: 'Color when the mouse is over it' }), P('hoverForeColor', 'Hover ForeColor (text)', 'Appearance', 'color'), P('placeholder', 'Placeholder', 'Appearance', 'text'), P('password', 'Password', 'Behavior', 'bool'), P('filterList', 'Searches the list', 'Behavior', 'gridpick', { hint: 'Typing here shows only the rows of that list with the text' }), P('multiline', 'Multiline', 'Behavior', 'bool'), P('readOnly', 'ReadOnly', 'Behavior', 'bool'), P('maxLength', 'MaxLength (0 = none)', 'Behavior', 'number', { min: 0, max: 100000 }),
       REQ(), P('validate', 'Must be', 'Validation', 'select', { options: ['none', 'email', 'phone', 'number', 'integer', 'date', 'url', 'pattern'] }),
       P('pattern', 'Pattern (regular expression)', 'Validation', 'text', { hint: 'Used when Must be = pattern, for example ^[A-Z]{3}-\\d{4}$' }),
@@ -91,7 +92,7 @@
     DateTimePicker: [P('value', 'Value (YYYY-MM-DD)', 'Data', 'text'), REQ(), P('minValue', 'Earliest date (YYYY-MM-DD or today)', 'Validation', 'text'), P('maxValue', 'Latest date (YYYY-MM-DD or today)', 'Validation', 'text'), ERR],
     NumericUpDown: [P('value', 'Value', 'Data', 'number'), P('min', 'Minimum', 'Data', 'number'), P('max', 'Maximum', 'Data', 'number'), P('step', 'Increment', 'Data', 'number'), REQ(), ERR],
     LinkLabel: [P('href', 'Link (href)', 'Behavior', 'text')],
-    PictureBox: [P('image', 'Image', 'Appearance', 'image'), P('sizeMode', 'SizeMode', 'Appearance', 'select', { options: ['normal', 'stretch', 'zoom', 'center', 'cover'] }), P('alt', 'AltText', 'Appearance', 'text'), WHEN_SHORT, TARGET, INSIDE, MAILTO],
+    PictureBox: [P('image', 'Image', 'Appearance', 'image'), P('sizeMode', 'SizeMode', 'Appearance', 'select', { options: ['normal', 'stretch', 'zoom', 'center', 'cover'] }), P('alt', 'AltText', 'Appearance', 'text'), WHEN_SHORT, TARGET, INSIDE, INNERPAGE, MAILTO],
     ProgressBar: [P('value', 'Value', 'Data', 'number'), P('max', 'Maximum', 'Data', 'number')],
     HtmlBox: [P('html', 'HTML', 'Appearance', 'textarea')],
     RichTextBox: [P('html', 'Text (HTML)', 'Appearance', 'textarea'), P('toolbar', 'Show toolbar', 'Appearance', 'bool'), P('readOnly', 'ReadOnly', 'Behavior', 'bool'), REQ(), ERR],
@@ -216,7 +217,7 @@
       if (vd && p.errorText) vd += ' data-error="' + esc(p.errorText) + '"';
       if (p.listSource && /^[A-Za-z_]\w*\.[A-Za-z_]\w*$/.test(p.listSource)) vd += ' data-list-source="' + esc(p.listSource) + '"' + (p.valueMember && /^[A-Za-z_]\w*$/.test(p.valueMember) ? ' data-value-member="' + esc(p.valueMember) + '"' : '');
       if (p.action && p.action !== 'none' && p.action !== 'submit' && p.action !== 'reset' && ACTIONS.some((a) => a[0] === p.action)) {
-        vd += ' data-action="' + p.action + '"' + (p.report ? ' data-report="' + esc(p.report) + '"' : '') + (p.target && /^[A-Za-z_][\w]*$/.test(p.target) ? ' data-target="' + esc(p.target) + '"' : '') + (p.action === 'email' && p.mailTo ? ' data-mail-to="' + esc(p.mailTo) + '"' : '') + (p.action === 'openin' && p.inside && /^[A-Za-z_]\w*$/.test(p.inside) ? ' data-inside="' + esc(p.inside) + '"' : '');
+        vd += ' data-action="' + p.action + '"' + (p.report ? ' data-report="' + esc(p.report) + '"' : '') + (p.target && /^[A-Za-z_][\w]*$/.test(p.target) ? ' data-target="' + esc(p.target) + '"' : '') + (p.action === 'email' && p.mailTo ? ' data-mail-to="' + esc(p.mailTo) + '"' : '') + ((p.action === 'openin' || p.action === 'gotoin') && p.inside && /^[A-Za-z_]\w*$/.test(p.inside) ? ' data-inside="' + esc(p.inside) + '"' : '') + (p.action === 'gotoin' && p.innerPage && /^[A-Za-z_]\w*$/.test(p.innerPage) ? ' data-inner-page="' + esc(p.innerPage) + '"' : '');
       }
       if (p.showPage && /^[A-Za-z_]\w*$/.test(p.showPage) && TYPES[c.type] && TYPES[c.type].container) vd += ' data-show-page="' + esc(p.showPage) + '"';
       if (p.showEffect && p.showEffect !== 'none') vd += ' data-effect="' + esc(p.showEffect) + '"';
