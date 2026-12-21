@@ -399,6 +399,7 @@
       if (marks.length && !/^(INPUT|IMG|SELECT|TEXTAREA|PROGRESS|BUTTON)$/.test(el.tagName)) el.dataset.mark = marks.join(' · ');
       else if (marks.length) el.title = marks.join(' · ');
       client.appendChild(el);
+      if (c.props.showPage && C.TYPES[c.type].container) pageInside(el, c);
     });
     if (Ed.guides) client.appendChild(U.el(guidesHtml(f)));
     const trayEl = $('.ed-tray', stage);
@@ -412,6 +413,26 @@
     bindCanvas(client, trayEl);
     $$('[data-goto]', stage).forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); if (a.dataset.goto !== f.id) Ed.openForm(a.dataset.goto); }));
   };
+
+  /* A panel or div with "Show a page inside": a small live view of that page, so you see what the site shows */
+  const pageDocs = {};
+  function pageInside(el, c) {
+    const p = Store.project, pf = p.forms.find((x) => x.name === c.props.showPage);
+    if (!pf || pf === Ed.form) return;
+    const key = pf.id;
+    const sig = U.hash(JSON.stringify(pf) + '|' + p.theme + '|' + (p.brandColor || '') + '|' + (p.siteFont || '') + '|' + (p.commonCss || ''));
+    if (!pageDocs[key] || pageDocs[key].sig !== sig) pageDocs[key] = { sig, html: WBGen.previewDoc(pf, p, { popup: 'in' }) };
+    const dw = Math.max(601, pf.width || 600), dh = Math.max(40, pf.height || 400);
+    const s = Math.max(0.05, Math.min(c.w / dw, c.h / dh));
+    const fr = document.createElement('iframe');
+    fr.className = 'ed-pagein';
+    fr.setAttribute('sandbox', 'allow-scripts');
+    fr.setAttribute('tabindex', '-1');
+    fr.setAttribute('aria-hidden', 'true');
+    fr.style.cssText = 'width:' + dw + 'px;height:' + dh + 'px;left:' + Math.max(0, (c.w - dw * s) / 2) + 'px;transform:scale(' + s + ')';
+    fr.srcdoc = pageDocs[key].html;
+    el.appendChild(fr);
+  }
 
   /* Selection boxes and handles, drawn on top */
   Ed.renderSelection = function () {
