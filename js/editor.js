@@ -136,10 +136,9 @@
     const top = Ed.el.top;
     const php = WBGen.isPhpDb(p);
     top.innerHTML = `
+      <a href="#dashboard" class="btn ghost" title="Back to the dashboard" aria-label="Back to the dashboard">&#8592;<span class="wide"> Dashboard</span></a>
       <button type="button" class="btn ghost ed-only-small" data-act="toggle-left" aria-label="Show toolbox">Tools</button>
       <div class="crumb">
-        <a href="#dashboard" class="wide" style="font-weight:600;text-decoration:none">WebBasic</a>
-        <span class="wide muted">/</span>
         <label class="sr" for="formPick">Form</label>
         <select id="formPick">${p.forms.map((x) => '<option value="' + x.id + '"' + (x.id === f.id ? ' selected' : '') + '>' + U.esc(x.name) + '</option>').join('')}<option value="__new">+ New form…</option></select>
       </div>
