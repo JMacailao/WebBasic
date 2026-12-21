@@ -50,6 +50,7 @@
     Ed.active = true;
     Ed.zoom = U.pref.get('zoom', window.innerWidth < 700 ? 0.75 : 1);
     Ed.grid = U.pref.get('grid', true);
+    Ed.guides = U.pref.get('guides', true);
     Ed.snap = U.pref.get('snap', true);
     Ed.codeOpen = U.pref.get('codeOpen', window.innerWidth >= 700);
     Ed.layout = Object.assign({ leftW: 236, rightW: 300, codeH: 280, leftMini: false, rightMini: false }, U.pref.get('layout', {}));
@@ -221,6 +222,7 @@
       <select id="zoomSel">${[0.5, 0.75, 1, 1.25, 1.5, 2].map((z) => '<option value="' + z + '"' + (z === Ed.zoom ? ' selected' : '') + '>' + Math.round(z * 100) + '%</option>').join('')}</select>
       <button type="button" class="btn sm" data-a="grid" aria-pressed="${Ed.grid}">Grid</button>
       <button type="button" class="btn sm" data-a="snap" aria-pressed="${Ed.snap}">Snap to grid</button>
+      <button type="button" class="btn sm" data-a="guides" aria-pressed="${Ed.guides}" title="Dashed lines that show where a tablet, laptop and big screen end on your website">Guides</button>
       <button type="button" class="btn sm" data-a="code" aria-pressed="${Ed.codeOpen}">Code</button>
       <label class="sr" for="themeSel">Theme of your app</label>
       <select id="themeSel" title="Theme of your app (all forms)">${[['classic', 'Classic Windows'], ['win11', 'Windows 11'], ['dark', 'Dark']].map((t) => '<option value="' + t[0] + '"' + (Store.project.theme === t[0] ? ' selected' : '') + '>Theme: ' + t[1] + '</option>').join('')}</select>
@@ -233,6 +235,7 @@
       if (!t) return;
       if (t.dataset.a === 'grid') { Ed.grid = !Ed.grid; U.pref.set('grid', Ed.grid); }
       if (t.dataset.a === 'snap') { Ed.snap = !Ed.snap; U.pref.set('snap', Ed.snap); }
+      if (t.dataset.a === 'guides') { Ed.guides = !Ed.guides; U.pref.set('guides', Ed.guides); }
       if (t.dataset.a === 'code') { Ed.togglePanel('code'); return; }
       renderBar();
       Ed.renderCanvas();
@@ -262,6 +265,17 @@
     return s.join(';');
   }
 
+  /* Screen guides: where common screens end on the website. The page area is the screen width minus 24px on each side;
+     the bottom line is about where a 1366x768 laptop stops showing the page (browser bar, menu bar and spacing taken off). */
+  const SCREENS = [['Tablet', 768], ['Laptop', 1366], ['Big screen', 1920]];
+  const LAPTOP_BOTTOM = 560;
+  function guidesHtml(f) {
+    const v = SCREENS.map((s) => [s[0], s[1], s[1] - 48]).filter((s) => s[2] < f.width)
+      .map((s) => '<div class="ed-guide ed-guide-v" style="left:' + s[2] + 'px"><span>' + s[0] + ' ' + s[1] + 'px</span></div>').join('');
+    const h = LAPTOP_BOTTOM < f.height ? '<div class="ed-guide ed-guide-h" style="top:' + LAPTOP_BOTTOM + 'px"><span>Laptop screen ends about here</span></div>' : '';
+    return '<div class="ed-guides" aria-hidden="true">' + v + h + '</div>';
+  }
+
   Ed.renderCanvas = function () {
     const f = Ed.form;
     const stage = Ed.el.stage;
@@ -289,6 +303,7 @@
       if (c.locked) el.classList.add('locked');
       client.appendChild(el);
     });
+    if (Ed.guides) client.appendChild(U.el(guidesHtml(f)));
     const trayEl = $('.ed-tray', stage);
     tray.forEach((c) => {
       const t = U.el('<button type="button" class="tray-item' + (Ed.sel.indexOf(c.id) >= 0 ? ' sel' : '') + '" data-id="' + c.id + '">' + icon(c.type, 16) + '<span></span></button>');

@@ -158,6 +158,13 @@ kbd{font-family:var(--mono);font-size:12px;background:var(--bg);border:1px solid
 .ed-stage{padding:32px;display:inline-block;min-width:100%;box-sizing:border-box;transform-origin:0 0}
 .ed-stage .wb-form{margin:0 auto}
 .ed-stage .wb-client{overflow:visible}
+.ed-guides{position:absolute;inset:0;pointer-events:none;z-index:99999}
+.ed-guide{position:absolute;border:0 dashed rgba(196,43,28,.55)}
+.ed-guide-v{top:0;bottom:0;width:0;border-left-width:1px}
+.ed-guide-h{left:0;right:0;height:0;border-top-width:1px}
+.ed-guide span{position:absolute;font:600 10px/1.4 "Segoe UI",system-ui,sans-serif;color:#c42b1c;background:rgba(255,255,255,.85);padding:0 4px;border-radius:3px;white-space:nowrap}
+.ed-guide-v span{top:4px;right:3px}
+.ed-guide-h span{left:4px;top:-16px}
 .ed-stage .wb-client.grid-on{background-image:radial-gradient(#b4b4b4 1px,transparent 1px);background-size:8px 8px}
 .ed-stage .wb-client>*{cursor:default;user-select:none}
 .ed-stage .wb-client>* *{pointer-events:none}
