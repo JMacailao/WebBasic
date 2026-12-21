@@ -102,6 +102,7 @@
     const win = window.open('', 'webbasic-run');
     await Store.saveNow();
     if (!(await Run.supported())) {
+      serveDocs();
       const doc = WBGen.previewDoc(form, p, { live: true });
       const url = URL.createObjectURL(new Blob([doc], { type: 'text/html' }));
       if (win) win.location.href = url; else window.open(url, '_blank');
@@ -119,6 +120,21 @@
     }
     if (first) U.toast('Running in a browser tab. It reloads when you change something.', 'ok');
   };
+
+  /* Run in a single tab: pages shown inside divs and pop-ups ask this editor for their HTML */
+  function serveDocs() {
+    if (Run.serving) return;
+    Run.serving = true;
+    window.addEventListener('message', (e) => {
+      const d = e.data;
+      if (!d || d.wb !== 'popdoc' || !e.source || e.source === window) return;
+      const pv = document.querySelector('.pv-frame');
+      if (pv && e.source === pv.contentWindow) return; /* the Preview answers its own */
+      const p = Store.project;
+      const pf = p && p.forms.find((x) => x.name === d.name);
+      e.source.postMessage({ wb: 'popdoc', rid: d.rid, name: d.name, html: pf ? WBGen.previewDoc(pf, p, { live: true, args: d.args || null, popup: d.mode === 'in' ? 'in' : '1' }) : '' }, '*');
+    });
+  }
 
   async function phpChoice(p, form) {
     const ext = WBGen.nativeMode(p) ? '.php' : '.html';

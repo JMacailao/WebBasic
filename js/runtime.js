@@ -1226,17 +1226,19 @@ function WBRuntime() {
     var rid = 'd' + (++docN) + '_' + Math.random().toString(36).slice(2, 8);
     docWait[rid] = cb;
     if (IN_POP) toHost({ ev: 'popdoc', rid: rid, name: name, args: args || null, mode: mode });
-    else window.parent.postMessage({ wb: 'popdoc', rid: rid, name: name, args: args || null, mode: mode }, '*');
+    else if (docHost()) docHost().postMessage({ wb: 'popdoc', rid: rid, name: name, args: args || null, mode: mode }, '*');
   }
+  /* Who makes the page HTML in the Preview: the editor around this frame, or (Run in a single tab) the editor that opened it */
+  function docHost() { return window.parent !== window ? window.parent : (window.opener && !window.opener.closed ? window.opener : null); }
   if (typeof window !== 'undefined') {
     window.addEventListener('message', function (e) {
       var d = e.data;
-      if (e.source !== window.parent || !d || d.wb !== 'popdoc' || !docWait[d.rid]) return;
+      if ((e.source !== window.parent && e.source !== window.opener) || !d || d.wb !== 'popdoc' || !docWait[d.rid]) return;
       var cb = docWait[d.rid]; delete docWait[d.rid]; cb(d.html || '');
     });
   }
   function loadPage(fr, name, args, mode) {
-    if (window.WB_PREVIEW && window.parent !== window) { askDoc(name, args, mode, function (html) { fr.srcdoc = html; }); return; }
+    if (window.WB_PREVIEW && docHost()) { askDoc(name, args, mode, function (html) { fr.srcdoc = html; }); return; }
     fr.src = name + (CFG.ext || '.html') + '?wbpop=' + mode + (args ? '&wbargs=' + encodeURIComponent(JSON.stringify(args)) : '');
   }
   /* Messages every framed page may send: data in the Preview, toasts, pop-ups, page HTML */
