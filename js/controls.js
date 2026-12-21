@@ -101,6 +101,8 @@
     P('title', 'Text (title bar)', 'Appearance', 'text'),
     P('showTitleBar', 'Show window frame', 'Appearance', 'bool'),
     P('backColor', 'BackColor', 'Appearance', 'color'),
+    P('pageBg', 'Page background color (whole window)', 'Appearance', 'color'),
+    P('pageFg', 'Page text color', 'Appearance', 'color'),
     P('radius', 'BorderRadius (px)', 'Appearance', 'number', { min: 0, max: 60 }),
     P('font', 'Font', 'Appearance', 'select', { options: ['Segoe UI', 'Tahoma', 'Arial', 'Verdana', 'Georgia'] }),
     P('fontSize', 'Font size (pt)', 'Appearance', 'number', { min: 6, max: 24 }),

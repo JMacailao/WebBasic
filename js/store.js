@@ -25,6 +25,8 @@
       siteLook: true,
       startPage: '',
       pageScroll: false,
+      siteBg: '',
+      siteFg: '',
       db: { provider: 'none', supabaseUrl: '', supabaseKey: '', firebase: { apiKey: '', authDomain: '', projectId: '', storageBucket: '', appId: '' }, mysql: { host: 'localhost', port: '3306', name: 'webbasic', user: 'root' } },
       repo: null,
       forms: [],
@@ -54,6 +56,8 @@
     out.siteLook = p.siteLook !== false;
     out.startPage = typeof p.startPage === 'string' ? p.startPage : '';
     out.pageScroll = p.pageScroll === true;
+    out.siteBg = /^#[0-9a-fA-F]{6}$/.test(p.siteBg || '') ? p.siteBg : '';
+    out.siteFg = /^#[0-9a-fA-F]{6}$/.test(p.siteFg || '') ? p.siteFg : '';
     out.currency = typeof p.currency === 'string' ? p.currency : '';
     out.extraTables = p.extraTables && typeof p.extraTables === 'object' ? p.extraTables : {};
     out.reports = (Array.isArray(p.reports) ? p.reports : []).map(Store.normalizeReport);
@@ -70,7 +74,7 @@
   };
 
   Store.normalizeForm = function (f) {
-    const form = Object.assign({ id: U.uid(), name: 'Form1', title: 'Form1', width: 540, height: 400, backColor: '', font: 'Segoe UI', fontSize: 9, opacity: 100, radius: 0, showTitleBar: true, fillWindow: false, requireSignIn: false, roles: '', controls: [], events: {}, customHtml: '', customCss: '', code: '', phpCode: '' }, f);
+    const form = Object.assign({ id: U.uid(), name: 'Form1', title: 'Form1', width: 540, height: 400, backColor: '', pageBg: '', pageFg: '', font: 'Segoe UI', fontSize: 9, opacity: 100, radius: 0, showTitleBar: true, fillWindow: false, requireSignIn: false, roles: '', controls: [], events: {}, customHtml: '', customCss: '', code: '', phpCode: '' }, f);
     form.controls = (form.controls || []).map((c) => {
       const def = C.TYPES[c.type];
       if (!def) return null;

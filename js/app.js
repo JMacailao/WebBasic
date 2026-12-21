@@ -205,6 +205,10 @@
       <label class="check"><input type="checkbox" id="stPwa"${p.pwa ? ' checked' : ''}><span>Make the exported forms installable as an app (PWA)</span></label>
       <label class="check"><input type="checkbox" id="stSite"${p.siteLook !== false ? ' checked' : ''}><span>Show the pages as a website (menu at the top and a home page)</span></label>
       <label class="check"><input type="checkbox" id="stScroll"${p.pageScroll ? ' checked' : ''}><span>Let pages scroll (off: each page stays fixed to the window; phones still scroll)</span></label>
+      <div class="field" style="margin-top:14px"><span class="lbl">Website colors</span>
+        <div class="row" style="gap:16px;flex-wrap:wrap">
+          ${[['stBg', 'Background color', p.siteBg, '#ffffff'], ['stFg', 'Text color', p.siteFg, '#1b1b1b']].map((c) => '<span class="row" style="gap:6px"><input type="color" id="' + c[0] + '" value="' + U.esc(c[2] || c[3]) + '" data-set="' + (c[2] ? '1' : '') + '" data-def="' + c[3] + '" style="width:40px;height:30px;padding:0;border:1px solid var(--line2);border-radius:4px;cursor:pointer"><label for="' + c[0] + '">' + c[1] + '</label><button type="button" class="btn sm ghost" data-a="colordef" data-for="' + c[0] + '">Default</button><span class="small muted" data-note="' + c[0] + '">' + (c[2] ? '' : '(default)') + '</span></span>').join('')}
+        </div><div class="hint">For every page and the home page. Default uses the theme's own colors.</div></div>
       <div class="field" style="margin-top:14px"><label class="lbl" for="stStart">Start page (what the site opens first)</label><select id="stStart" class="fld" style="max-width:320px"><option value="">Home page with a link to every page</option>${p.forms.map((f) => '<option value="' + U.esc(f.id) + '"' + (f.id === p.startPage ? ' selected' : '') + '>' + U.esc(f.title && f.title !== f.name ? f.title + ' (' + f.name + ')' : f.name) + '</option>').join('')}</select><div class="hint">Pick a page and index.html opens straight to it. That page shows only your own content: no menu bar or title.</div></div>
       <div class="field" style="margin-top:14px"><label class="lbl" for="stCur">Money sign for your app</label><input id="stCur" class="fld" style="max-width:140px" value="${U.esc(p.currency || '')}" placeholder="for example ₱, $ or €"><div class="hint">Used by reports and the POS template. Leave empty for none.</div></div>
       <h3 style="font-size:14px;margin:18px 0 6px">WebBasic look</h3>
@@ -215,9 +219,11 @@
       <h3 style="font-size:14px;margin:18px 0 6px">This device</h3>
       <button type="button" class="btn sm" data-a="remove" style="color:var(--bad)">Remove this project from this device</button>
       <p class="hint">Files on GitHub are not touched.</p></div>`);
+    node.addEventListener('input', (e) => { if (e.target.type === 'color') { e.target.dataset.set = '1'; const n = $('[data-note="' + e.target.id + '"]', node); if (n) n.textContent = ''; } });
     node.onclick = async (e) => {
       const b = e.target.closest('[data-a]');
       if (!b) return;
+      if (b.dataset.a === 'colordef') { const i = $('#' + b.dataset.for, node); i.value = i.dataset.def; i.dataset.set = ''; $('[data-note="' + b.dataset.for + '"]', node).textContent = '(default)'; }
       if (b.dataset.a === 'auth') WBScreens.authSetup();
       if (b.dataset.a === 'remove') {
         if (!(await U.confirm('Remove project', 'Remove ' + p.name + ' from this device?' + (p.repo ? ' It stays on GitHub.' : ' It is not on GitHub, so download a zip first if you want to keep it.'), 'Remove', true))) return;
@@ -227,7 +233,7 @@
         App.go('#signin');
       }
     };
-    const res = await U.dialog({ title: 'Settings', node, width: 520, buttons: [{ label: 'Cancel', value: null }, { label: 'Save', primary: true, value: (b) => ({ name: $('#stName', b).value.trim(), folder: $('#stFolder', b).value.trim(), pwa: $('#stPwa', b).checked, site: $('#stSite', b).checked, start: $('#stStart', b).value, scroll: $('#stScroll', b).checked, currency: $('#stCur', b).value.trim(), theme: $('#stTheme', b).value }) }] });
+    const res = await U.dialog({ title: 'Settings', node, width: 520, buttons: [{ label: 'Cancel', value: null }, { label: 'Save', primary: true, value: (b) => ({ name: $('#stName', b).value.trim(), folder: $('#stFolder', b).value.trim(), pwa: $('#stPwa', b).checked, site: $('#stSite', b).checked, start: $('#stStart', b).value, scroll: $('#stScroll', b).checked, bg: $('#stBg', b).dataset.set ? $('#stBg', b).value : '', fg: $('#stFg', b).dataset.set ? $('#stFg', b).value : '', currency: $('#stCur', b).value.trim(), theme: $('#stTheme', b).value }) }] });
     if (!res || !Store.project) return;
     p.name = res.name || p.name;
     p.formsFolder = res.folder;
@@ -235,6 +241,8 @@
     p.siteLook = res.site;
     p.startPage = res.start;
     p.pageScroll = res.scroll;
+    p.siteBg = res.bg;
+    p.siteFg = res.fg;
     p.currency = res.currency.slice(0, 6);
     App.setAppTheme(res.theme);
     await Store.saveNow();
